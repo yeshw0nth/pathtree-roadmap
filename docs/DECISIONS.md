@@ -21,3 +21,38 @@
 - **Context:** Standardizing `vibe-golden-template` for safe, repeatable full-stack shipping with Next.js App Router, React 19, Tailwind v4, shadcn/ui (`base-nova`), and Supabase.
 - **Decision:** Enforce the 7-Gate operating system (`GEMINI.md`), typed `ActionResult<T>` mutations (`src/lib/action-result.ts`), Zod-based env checks (`src/lib/env.ts`), Vitest unit testing (`npm test`), `/api/health`, semantic error boundaries, and CI/CD secret scanning + gated migrations.
 - **Consequences:** Every feature must pass `npm run verify` (`typecheck` + `lint` + `test` + `build`) and include unit tests for pure logic in `src/lib/`. Keep `tailwind.config.js/ts` absent (Tailwind v4 CSS-first `@theme` only).
+
+## ADR-002: Structured Auto-Layout Instead of Freeform Canvas
+- **Date:** 2026-12-21
+- **Status:** Accepted
+- **Context:** PathTree needs a `roadmap.sh`-style central milestone spine with left/right branches that works cleanly on both 375px mobile and 1440px desktop without brittle drag coordinates or heavy canvas dependencies.
+- **Decision:** Store semantic layout columns (`parent_id`, `node_kind`, `branch_side`, `connector_style`, `sort_order`) in Postgres and compute a deterministic 3-column desktop / stacked mobile tree layout in pure TypeScript (`src/lib/roadmap-utils.ts`). No React Flow or arbitrary `x`/`y` coordinates in v1.
+- **Consequences:** Zero overlapping cards across viewports, instant mobile responsiveness, and fully unit-testable layout grouping. Reordering is deterministic (`Move Up` / `Move Down`).
+
+## ADR-003: `SECURITY DEFINER` RLS Helper Functions & Composite Integrity Keys
+- **Date:** 2026-12-21
+- **Status:** Accepted
+- **Context:** Hybrid RLS (owner + `roadmap_members` collaborators + `is_public` readers) causes infinite policy recursion if `roadmaps` policies query `roadmap_members` while `roadmap_members` policies query `roadmaps`. Additionally, child tables (`roadmap_node_tasks`, `roadmap_node_links`) carry `roadmap_id` for fast RLS checks, risking cross-roadmap mismatches if unguarded.
+- **Decision:** Define two `SECURITY DEFINER` helpers with locked `search_path = public` (`can_read_roadmap(uuid)` and `can_edit_roadmap(uuid)`). Enforce `UNIQUE (id, roadmap_id)` on `roadmap_nodes` and composite foreign keys `(node_id, roadmap_id)` on tasks/links (and `(parent_id, roadmap_id)` on child nodes) so child rows can never reference a parent from a different roadmap.
+- **Consequences:** Zero RLS recursion, single-index permission checks, and database-enforced tenant isolation across all child tables. `can_read_roadmap` is granted to `anon` and `authenticated`; `can_edit_roadmap` and write policies are restricted to `authenticated`.
+
+## ADR-004: Invite-Link & Public Clone Atomic Postgres RPCs
+- **Date:** 2026-12-21
+- **Status:** Accepted
+- **Context:** Team collaboration in v1 excludes email-delivery pipelines, and cloning public roadmaps requires remapping `parent_id` UUIDs across multiple tables without leaving partial copies on failure.
+- **Decision:** Use shareable token links (`/join/[token]`) redeemed by `public.accept_roadmap_invite(p_token text)` (`SECURITY DEFINER`, `FOR UPDATE` row lock to prevent `max_uses` races, preserves existing `editor` role against downgrade, skips inserting owners as members). Use `public.clone_public_roadmap(p_share_slug text)` (`SECURITY DEFINER`) to duplicate roadmap, nodes (two-pass UUID remapping via `jsonb`), tasks, and links inside one atomic transaction.
+- **Consequences:** Zero orphan clones, race-safe invite limits, and both RPCs revoke `PUBLIC`/`anon` execute rights so only authenticated users can invoke them.
+
+## ADR-005: Optimistic `version` Locking on Collaborative Edits
+- **Date:** 2026-12-21
+- **Status:** Accepted
+- **Context:** Multiple collaborators (`owner` and `editor` members) can edit the same roadmap metadata or node simultaneously without live CRDT/WebSocket syncing.
+- **Decision:** Maintain `version integer NOT NULL DEFAULT 1` on `roadmaps` and `roadmap_nodes`. Every update checks `.eq('version', expectedVersion)` and increments `version` atomically, returning a calm conflict `ActionResult` error if 0 rows match.
+- **Consequences:** Prevents silent last-write-wins data loss; UI prompts collaborators to reload latest changes before retrying.
+
+## ADR-006: Next.js 16 `src/proxy.ts` for Supabase Session Refresh
+- **Date:** 2026-12-21
+- **Status:** Accepted
+- **Context:** Next.js 16.5.1 replaces the `middleware.ts` file convention with `proxy.ts` (same request interception semantics, zero deprecation warnings).
+- **Decision:** Implement Supabase SSR cookie refresh and optimistic UX redirects in `src/proxy.ts` delegating to `src/lib/supabase/proxy.ts`. Never treat `proxy.ts` as the security boundary—every Server Component, Server Action, and Route Handler verifies auth via `src/lib/dal/auth.ts` (`supabase.auth.getUser()`).
+- **Consequences:** Clean Next.js 16 build with zero middleware deprecation warnings and defense-in-depth auth enforcement.
