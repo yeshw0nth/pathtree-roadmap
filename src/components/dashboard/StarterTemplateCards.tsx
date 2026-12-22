@@ -8,6 +8,7 @@ import { ROADMAP_TEMPLATES, type RoadmapTemplate } from "@/lib/roadmap-templates
 import { TIMEFRAME_LABELS } from "@/lib/roadmap-utils";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Tape } from "@/components/ui/tape";
 import {
   Card,
   CardContent,
@@ -69,7 +70,10 @@ export function StarterTemplateCards({
         {seededTemplates.map((template) => {
           const isCreatingThis = isPending && activeId === template.id;
           return (
-            <Card key={template.id} className="flex h-full flex-col">
+            <Card key={template.id} className="relative flex h-full flex-col border border-sketch-ink/25 pt-4 sketch-shadow-sm">
+              <div className="pointer-events-none absolute -top-2 left-1/2 -translate-x-1/2">
+                <Tape kind="masking" length={46} height={12} seed={`tpl-tape-${template.id}`} />
+              </div>
               <CardHeader>
                 <div className="mb-1 flex items-center justify-between gap-2">
                   <Badge variant="secondary">
@@ -77,7 +81,7 @@ export function StarterTemplateCards({
                   </Badge>
                   <Sparkles className="size-4 text-muted-foreground" />
                 </div>
-                <CardTitle>{template.name}</CardTitle>
+                <CardTitle className="font-hand text-xl font-bold">{template.name}</CardTitle>
                 <CardDescription>{template.tagline}</CardDescription>
               </CardHeader>
               <CardContent className="flex-1">

@@ -2,11 +2,12 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { Plus, SearchX } from "lucide-react";
+import { Plus } from "lucide-react";
 import type { DashboardRoadmapItem } from "@/lib/dal/roadmaps";
 import type { TimeframeType } from "@/lib/roadmap-utils";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Mascot } from "@/components/ui/mascot";
 import { DashboardFilters } from "@/components/dashboard/DashboardFilters";
 import { RoadmapCard } from "@/components/dashboard/RoadmapCard";
 import { StarterTemplateCards } from "@/components/dashboard/StarterTemplateCards";
@@ -36,7 +37,7 @@ export function RoadmapGrid({
     <div className="flex flex-col gap-8">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div className="flex flex-col gap-1">
-          <h1 className="text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
+          <h1 className="font-hand text-3xl font-bold tracking-tight text-foreground sm:text-4xl">
             Your Roadmaps
           </h1>
           <p className="text-sm text-muted-foreground">
@@ -57,24 +58,23 @@ export function RoadmapGrid({
       <DashboardFilters activeType={activeType} activeQuery={activeQuery} />
 
       {totalCount === 0 && !hasFilters ? (
-        <section className="rounded-xl border border-dashed border-border bg-muted/30 p-6 sm:p-8">
-          <div className="mb-6 flex flex-col items-center gap-2 text-center">
-            <h2 className="text-lg font-semibold text-foreground">
+        <section className="rounded-2xl border border-dashed border-sketch-ink/35 bg-card/70 p-6 sketch-wobble sm:p-8">
+          <div className="mb-6 flex flex-col items-center gap-3 text-center">
+            <Mascot pose="sketch" size={88} seed="empty-dashboard-stubby" label="Stubby sketching your first roadmap" />
+            <h2 className="font-hand text-2xl font-bold text-foreground">
               Start your first roadmap
             </h2>
             <p className="max-w-prose text-sm text-muted-foreground">
-              Pick one of our ready-made starter trees to jump in immediately, or begin with a blank central spine.
+              Pick one of our ready-made starter trees to jump in immediately, or begin with a blank paper canvas.
             </p>
           </div>
           <StarterTemplateCards onOpenBlankModal={() => setModalOpen(true)} />
         </section>
       ) : totalCount === 0 && hasFilters ? (
-        <Card className="py-8 text-center">
+        <Card className="border border-sketch-ink/25 py-8 text-center sketch-shadow-sm">
           <CardHeader className="items-center">
-            <div className="mb-1 flex size-10 items-center justify-center rounded-lg bg-muted text-muted-foreground">
-              <SearchX className="size-5" />
-            </div>
-            <CardTitle>No matching roadmaps</CardTitle>
+            <Mascot pose="search" size={80} seed="search-empty-stubby" label="Stubby searching with magnifier" />
+            <CardTitle className="font-hand text-xl font-bold">No matching roadmaps</CardTitle>
             <CardDescription>
               Try clearing your search or choosing another timeframe filter.
             </CardDescription>
@@ -91,17 +91,15 @@ export function RoadmapGrid({
       ) : (
         <div className="flex flex-col gap-10">
           <section className="flex flex-col gap-4">
-            <div className="flex items-center justify-between">
-              <h2 className="text-base font-semibold text-foreground">
-                My Roadmaps{" "}
-                <span className="ml-1 text-sm font-normal tabular-nums text-muted-foreground">
-                  ({myRoadmaps.length})
-                </span>
-              </h2>
-            </div>
+            <h2 className="font-hand text-xl font-bold text-foreground">
+              My Roadmaps{" "}
+              <span className="ml-1 font-sans text-sm font-normal tabular-nums text-muted-foreground">
+                ({myRoadmaps.length})
+              </span>
+            </h2>
 
             {myRoadmaps.length === 0 ? (
-              <div className="rounded-xl border border-dashed border-border p-6 text-center text-sm text-muted-foreground">
+              <div className="rounded-xl border border-dashed border-sketch-ink/30 p-6 text-center text-sm text-muted-foreground">
                 No owned roadmaps match yet.{" "}
                 <button
                   type="button"
@@ -115,11 +113,7 @@ export function RoadmapGrid({
             ) : (
               <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                 {myRoadmaps.map((roadmap) => (
-                  <RoadmapCard
-                    key={roadmap.id}
-                    roadmap={roadmap}
-                    todayIso={todayIso}
-                  />
+                  <RoadmapCard key={roadmap.id} roadmap={roadmap} todayIso={todayIso} />
                 ))}
               </div>
             )}
@@ -127,19 +121,15 @@ export function RoadmapGrid({
 
           {sharedRoadmaps.length > 0 && (
             <section className="flex flex-col gap-4">
-              <h2 className="text-base font-semibold text-foreground">
+              <h2 className="font-hand text-xl font-bold text-foreground">
                 Shared With Me{" "}
-                <span className="ml-1 text-sm font-normal tabular-nums text-muted-foreground">
+                <span className="ml-1 font-sans text-sm font-normal tabular-nums text-muted-foreground">
                   ({sharedRoadmaps.length})
                 </span>
               </h2>
               <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                 {sharedRoadmaps.map((roadmap) => (
-                  <RoadmapCard
-                    key={roadmap.id}
-                    roadmap={roadmap}
-                    todayIso={todayIso}
-                  />
+                  <RoadmapCard key={roadmap.id} roadmap={roadmap} todayIso={todayIso} />
                 ))}
               </div>
             </section>

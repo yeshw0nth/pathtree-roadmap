@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono, Shantell_Sans } from "next/font/google";
+import { InkProvider } from "@/lib/ink/react/provider";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -19,9 +20,9 @@ const shantellSans = Shantell_Sans({
 });
 
 export const metadata: Metadata = {
-  title: "PathTree — Sketchable Roadmap & Goal Canvas",
+  title: "PathTree — Looseleaf Paper Roadmap Studio",
   description:
-    "Plan daily routines, monthly sprints, and learning targets on a playful hand-drawn drag-and-drop roadmap canvas.",
+    "Plan daily routines, monthly sprints, and learning targets on a playful hand-drawn drag-and-drop paper studio canvas.",
 };
 
 const themeInitScript = `
@@ -47,7 +48,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
       </head>
       <body className="min-h-full flex flex-col bg-background text-foreground">
-        {children}
+        <InkProvider>{children}</InkProvider>
       </body>
     </html>
   );

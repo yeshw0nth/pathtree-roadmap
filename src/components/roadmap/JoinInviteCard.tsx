@@ -3,9 +3,11 @@
 import { useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { AlertCircle, Loader2, Users } from "lucide-react";
+import { Loader2 } from "lucide-react";
 import { acceptInviteAction } from "@/lib/actions/roadmaps";
 import { Button } from "@/components/ui/button";
+import { Mascot } from "@/components/ui/mascot";
+import { Tape } from "@/components/ui/tape";
 import {
   Card,
   CardContent,
@@ -37,22 +39,18 @@ export function JoinInviteCard({ token }: JoinInviteCardProps) {
   }
 
   return (
-    <Card className="w-full max-w-md text-center">
+    <Card className="relative w-full max-w-md border border-sketch-ink/30 pt-6 text-center sketch-wobble sketch-shadow">
+      <div className="pointer-events-none absolute -top-2.5 left-1/2 -translate-x-1/2">
+        <Tape kind="washi-stripes" length={64} height={14} seed="join-invite-tape" />
+      </div>
       <CardHeader className="items-center">
-        <div
-          className={`mb-1 flex size-10 items-center justify-center rounded-lg ${
-            errorMessage
-              ? "bg-destructive/10 text-destructive"
-              : "bg-muted text-foreground"
-          }`}
-        >
-          {errorMessage ? (
-            <AlertCircle className="size-5" />
-          ) : (
-            <Users className="size-5" />
-          )}
-        </div>
-        <CardTitle>
+        <Mascot
+          pose={errorMessage ? "halt" : "carry"}
+          size={84}
+          seed={errorMessage ? "join-err-stubby" : "join-stubby"}
+          label={errorMessage ? "Stubby holding stop sign" : "Stubby carrying an invite parcel"}
+        />
+        <CardTitle className="font-hand text-2xl font-bold">
           {errorMessage ? "Could not join roadmap" : "You're invited to collaborate"}
         </CardTitle>
         <CardDescription>

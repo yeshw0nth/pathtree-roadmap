@@ -7,6 +7,7 @@ import { cloneRoadmapAction } from "@/lib/actions/roadmaps";
 import type { RoadmapRecord } from "@/lib/dal/roadmaps";
 import type { CanvasData } from "@/lib/schemas/canvas";
 import { Button } from "@/components/ui/button";
+import { Stamp } from "@/components/ui/stamp";
 import { SketchRoadmapWorkspace } from "@/components/canvas/SketchRoadmapWorkspace";
 
 interface PublicRoadmapViewProps {
@@ -66,20 +67,25 @@ export function PublicRoadmapView({
         appUrl=""
         backHref={isAuthenticated ? "/dashboard" : null}
         extraToolbarAction={
-          <Button
-            type="button"
-            size="sm"
-            disabled={isCloning}
-            onClick={handleClone}
-            className="min-h-8 gap-1 rounded-xl px-3 text-xs"
-          >
-            {isCloning ? (
-              <Loader2 className="size-3.5 animate-spin" />
-            ) : (
-              <CopyPlus className="size-3.5" />
-            )}
-            Clone
-          </Button>
+          <div className="flex items-center gap-1.5">
+            <span className="hidden rotate-[-2deg] sm:inline-flex">
+              <Stamp name="stamp-draft" text="READ ONLY" w={72} seed="public-readonly-stamp" />
+            </span>
+            <Button
+              type="button"
+              size="sm"
+              disabled={isCloning}
+              onClick={handleClone}
+              className="min-h-8 gap-1 rounded-xl px-3 text-xs"
+            >
+              {isCloning ? (
+                <Loader2 className="size-3.5 animate-spin" />
+              ) : (
+                <CopyPlus className="size-3.5" />
+              )}
+              <span>Clone to My Maps</span>
+            </Button>
+          </div>
         }
       />
     </div>
