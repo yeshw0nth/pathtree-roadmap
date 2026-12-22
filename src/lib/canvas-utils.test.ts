@@ -10,6 +10,7 @@ import {
   hashStringToSeed,
   pushHistory,
   redoHistory,
+  sanitizeCanvasData,
   spawnNodeInDirection,
   undoHistory,
 } from "./canvas-utils";
@@ -283,5 +284,62 @@ describe("buildTemplateCanvasData", () => {
 
     expect(buildTemplateCanvasData("blank")).toEqual({ nodes: [], edges: [] });
     expect(buildTemplateCanvasData("backend-mini").nodes.length).toBeGreaterThan(0);
+  });
+});
+
+describe("sanitizeCanvasData", () => {
+  it("repairs malformed/missing positions, string coords, and unknown node types", () => {
+    const cleaned = sanitizeCanvasData({
+      nodes: [
+        {
+          id: "a",
+          type: "legacy-unknown",
+          position: { x: "120", y: Number.NaN },
+          data: { title: "Node A", status: "bogus", color: "neon" },
+        },
+        {
+          id: "b",
+          position: null,
+          data: { title: "Node B", links: [{ title: "Bad", url: "javascript:alert(1)" }] },
+        },
+      ],
+      edges: [],
+    });
+
+    expect(cleaned.nodes).toHaveLength(2);
+    expect(cleaned.nodes[0].type).toBe("sketch");
+    expect(cleaned.nodes[0].position).toEqual({ x: 120, y: 0 });
+    expect(cleaned.nodes[0].data.status).toBe("pending");
+    expect(cleaned.nodes[0].data.color).toBe("cream");
+    expect(cleaned.nodes[1].type).toBe("sketch");
+    expect(cleaned.nodes[1].position).toEqual({ x: 320, y: 0 });
+    expect(cleaned.nodes[1].data.links).toEqual([]);
+  });
+
+  it("drops broken/orphan edges and normalizes missing handles", () => {
+    const cleaned = sanitizeCanvasData({
+      nodes: [
+        { id: "n1", position: { x: 0, y: 0 }, data: { title: "Milestone" } },
+        { id: "n2", position: { x: 320, y: 0 }, data: { title: "Right Branch" } },
+        { id: "n3", position: { x: 0, y: 200 }, data: { title: "Next Milestone" } },
+      ],
+      edges: [
+        { id: "e-ok-h", source: "n1", target: "n2", sourceHandle: null, targetHandle: undefined },
+        { id: "e-ok-v", source: "n1", target: "n3", sourceHandle: "invalid" },
+        { id: "e-orphan", source: "n1", target: "missing-id" },
+        { id: "e-self", source: "n1", target: "n1" },
+      ],
+    });
+
+    expect(cleaned.edges).toHaveLength(2);
+    expect(cleaned.edges[0].sourceHandle).toBe("right");
+    expect(cleaned.edges[0].targetHandle).toBe("left");
+    expect(cleaned.edges[1].sourceHandle).toBe("bottom");
+    expect(cleaned.edges[1].targetHandle).toBe("top");
+  });
+
+  it("returns empty canvas for non-object payloads", () => {
+    expect(sanitizeCanvasData(null)).toEqual({ nodes: [], edges: [] });
+    expect(sanitizeCanvasData("corrupt")).toEqual({ nodes: [], edges: [] });
   });
 });

@@ -73,9 +73,20 @@ function SketchEdgeComponent({
 
   return (
     <>
-      {/* Transparent wide hit-target path for effortless edge selection */}
+      {/* Subtle fallback stroke keeps edges visible even before roughjs draws,
+          plus wide transparent hit target for effortless clicking. */}
       <BaseEdge
         id={id}
+        path={edgePath}
+        style={{
+          stroke: selected ? "var(--ring)" : "var(--sketch-ink)",
+          strokeWidth: selected ? 2.4 : 1.7,
+          strokeOpacity: 0.45,
+          strokeDasharray: edgeStyle === "dotted" ? "6 6" : undefined,
+        }}
+      />
+      <BaseEdge
+        id={`${id}-hit`}
         path={edgePath}
         style={{ stroke: "transparent", strokeWidth: 16 }}
       />

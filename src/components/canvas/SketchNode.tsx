@@ -34,7 +34,7 @@ const SPROUT_BUTTONS: {
 ];
 
 const HANDLE_CLS =
-  "!size-2.5 !border-[1.5px] !border-sketch-ink !bg-card transition-transform hover:!scale-125";
+  "size-2.5! border-[1.5px]! border-sketch-ink! bg-card! transition-transform hover:scale-125!";
 
 function SketchNodeComponent({ id, data, selected }: NodeProps<SketchFlowNode>) {
   const [editing, setEditing] = useState(false);
@@ -79,13 +79,13 @@ function SketchNodeComponent({ id, data, selected }: NodeProps<SketchFlowNode>) 
       />
 
       <Handle id="top" type="source" position={Position.Top} className={HANDLE_CLS} />
-      <Handle id="top-t" type="target" position={Position.Top} className="!size-2 !opacity-0" />
+      <Handle id="top-t" type="target" position={Position.Top} className="size-2! opacity-0!" />
       <Handle id="right" type="source" position={Position.Right} className={HANDLE_CLS} />
-      <Handle id="right-t" type="target" position={Position.Right} className="!size-2 !opacity-0" />
+      <Handle id="right-t" type="target" position={Position.Right} className="size-2! opacity-0!" />
       <Handle id="bottom" type="source" position={Position.Bottom} className={HANDLE_CLS} />
-      <Handle id="bottom-t" type="target" position={Position.Bottom} className="!size-2 !opacity-0" />
+      <Handle id="bottom-t" type="target" position={Position.Bottom} className="size-2! opacity-0!" />
       <Handle id="left" type="source" position={Position.Left} className={HANDLE_CLS} />
-      <Handle id="left-t" type="target" position={Position.Left} className="!size-2 !opacity-0" />
+      <Handle id="left-t" type="target" position={Position.Left} className="size-2! opacity-0!" />
 
       {data.canEdit && data.onSprout && (
         <div

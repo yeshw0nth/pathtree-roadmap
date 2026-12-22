@@ -1,5 +1,5 @@
-import { calculateCanvasProgress } from "@/lib/canvas-utils";
-import { parseCanvasData, type CanvasData } from "@/lib/schemas/canvas";
+import { calculateCanvasProgress, sanitizeCanvasData } from "@/lib/canvas-utils";
+import type { CanvasData } from "@/lib/schemas/canvas";
 import {
   type MemberRole,
   type RoadmapProgress,
@@ -170,7 +170,7 @@ export async function getDashboardData(
     row: (typeof ownedRows)[number],
     role: "owner" | MemberRole,
   ): DashboardRoadmapItem => {
-    const parsed = parseCanvasData(row.canvas_data);
+    const parsed = sanitizeCanvasData(row.canvas_data);
     return {
       id: row.id,
       owner_id: row.owner_id,
@@ -258,7 +258,7 @@ export async function getRoadmapEditorData(
       last_edited_by: roadmap.last_edited_by,
     },
     role,
-    canvasData: parseCanvasData(roadmap.canvas_data),
+    canvasData: sanitizeCanvasData(roadmap.canvas_data),
     members,
     invites: invitesRes.data ?? [],
   };
@@ -297,6 +297,6 @@ export async function getPublicRoadmapData(
       updated_at: roadmap.updated_at,
       last_edited_by: roadmap.last_edited_by,
     },
-    canvasData: parseCanvasData(roadmap.canvas_data),
+    canvasData: sanitizeCanvasData(roadmap.canvas_data),
   };
 }
