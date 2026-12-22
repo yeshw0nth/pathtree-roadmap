@@ -31,7 +31,7 @@ export type PublicEnv = z.infer<typeof publicEnvSchema>;
 export type ServerEnv = z.infer<typeof serverEnvSchema>;
 
 function isPlaceholderValue(value: string | undefined): boolean {
-  if (!value) return false;
+  if (!value || value !== value.trim()) return false;
   return (
     value.includes("placeholder") ||
     value.includes("your-project-ref") ||

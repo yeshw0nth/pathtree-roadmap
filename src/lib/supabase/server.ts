@@ -4,14 +4,18 @@ import { validatePublicEnv } from "@/lib/env";
 import type { Database } from "@/types/supabase";
 
 export async function createClient() {
+  // IMPORTANT (Next.js 16 Cache Components / Partial Prerendering):
+  // Call `await cookies()` BEFORE validating env vars so build-time static
+  // shell prerendering stops at this request-time boundary instead of throwing
+  // when CI uses placeholder Supabase credentials.
+  const cookieStore = await cookies();
+
   const env = validatePublicEnv();
   if (!env) {
     throw new Error(
       "Supabase environment variables are not configured. Check .env.local.",
     );
   }
-
-  const cookieStore = await cookies();
 
   return createServerClient<Database>(
     env.NEXT_PUBLIC_SUPABASE_URL,

@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
+import { connection } from "next/server";
 import { CheckCircle2, GitFork, Share2, Users } from "lucide-react";
 import { getCurrentUser } from "@/lib/dal/auth";
 import { AppHeader } from "@/components/layout/AppHeader";
@@ -7,6 +8,8 @@ import { AuthForm } from "@/components/auth/AuthForm";
 import { Skeleton } from "@/components/ui/skeleton";
 
 async function LandingContent() {
+  // Explicitly wait for an incoming request before checking auth/env.
+  await connection();
   const user = await getCurrentUser();
   if (user) {
     redirect("/dashboard");
