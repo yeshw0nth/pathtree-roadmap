@@ -1,15 +1,20 @@
-import type {
-  CanvasData,
-  CanvasEdge,
-  CanvasHandleId,
-  CanvasNode,
-  CanvasNodeColor,
-  CanvasNodeData,
+import {
+  CANVAS_HANDLE_IDS,
+  CANVAS_NODE_COLORS,
+  type CanvasData,
+  type CanvasEdge,
+  type CanvasHandleId,
+  type CanvasNode,
+  type CanvasNodeColor,
+  type CanvasNodeData,
 } from "@/lib/schemas/canvas";
 import {
+  NODE_PRIORITIES,
+  NODE_STATUSES,
   calculateRoadmapProgress,
   type ConnectorStyle,
   type NodePriority,
+  type NodeStatus,
   type RoadmapProgress,
 } from "@/lib/roadmap-utils";
 
@@ -406,4 +411,206 @@ export function calculateCanvasProgress(
   nodes: ReadonlyArray<{ data: { status: string } }>,
 ): RoadmapProgress {
   return calculateRoadmapProgress(nodes.map((node) => ({ status: node.data.status })));
+}
+
+function toFiniteNumber(raw: unknown): number | null {
+  if (typeof raw === "number" && Number.isFinite(raw)) return raw;
+  if (typeof raw === "string" && raw.trim() !== "") {
+    const parsed = Number(raw);
+    if (Number.isFinite(parsed)) return parsed;
+  }
+  return null;
+}
+
+function normalizeHandleId(raw: unknown): CanvasHandleId | null {
+  if (typeof raw !== "string") return null;
+  const cleaned = raw.replace(/-t$/, "");
+  return (CANVAS_HANDLE_IDS as readonly string[]).includes(cleaned)
+    ? (cleaned as CanvasHandleId)
+    : null;
+}
+
+function inferHandlesFromPositions(
+  source: CanvasNode,
+  target: CanvasNode,
+): { sourceHandle: CanvasHandleId; targetHandle: CanvasHandleId } {
+  const dx = target.position.x - source.position.x;
+  const dy = target.position.y - source.position.y;
+  if (Math.abs(dx) >= Math.abs(dy)) {
+    return dx >= 0
+      ? { sourceHandle: "right", targetHandle: "left" }
+      : { sourceHandle: "left", targetHandle: "right" };
+  }
+  return dy >= 0
+    ? { sourceHandle: "bottom", targetHandle: "top" }
+    : { sourceHandle: "top", targetHandle: "bottom" };
+}
+
+/**
+ * Defensive sanitizer for any loaded `canvas_data` JSONB.
+ * - Coerces missing / string / NaN / Infinity positions to spaced coordinates
+ * - Forces valid `type: "sketch"` on every node and edge
+ * - Drops broken/orphan edges whose source or target node ID does not exist
+ * - Normalizes missing or invalid handle IDs based on relative node coordinates
+ */
+export function sanitizeCanvasData(raw: unknown): CanvasData {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
+    return { nodes: [], edges: [] };
+  }
+
+  const record = raw as { nodes?: unknown; edges?: unknown; viewport?: unknown };
+  const rawNodes = Array.isArray(record.nodes) ? record.nodes : [];
+  const rawEdges = Array.isArray(record.edges) ? record.edges : [];
+
+  const nodes: CanvasNode[] = [];
+  const nodeMap = new Map<string, CanvasNode>();
+
+  rawNodes.forEach((item, index) => {
+    if (!item || typeof item !== "object" || Array.isArray(item)) return;
+    const n = item as Record<string, unknown>;
+    const rawId = typeof n.id === "string" && n.id.trim() ? n.id.trim() : `n-auto-${index}`;
+    if (nodeMap.has(rawId)) return;
+
+    const pos =
+      n.position && typeof n.position === "object" && !Array.isArray(n.position)
+        ? (n.position as Record<string, unknown>)
+        : {};
+    const parsedX = toFiniteNumber(pos.x);
+    const parsedY = toFiniteNumber(pos.y);
+    const fallbackX = (index % 3) * 320;
+    const fallbackY = Math.floor(index / 3) * 180;
+
+    const rawData =
+      n.data && typeof n.data === "object" && !Array.isArray(n.data)
+        ? (n.data as Record<string, unknown>)
+        : {};
+
+    const title =
+      typeof rawData.title === "string" && rawData.title.trim()
+        ? rawData.title.trim().slice(0, 140)
+        : "Untitled Node";
+    const status = (NODE_STATUSES as readonly string[]).includes(
+      String(rawData.status),
+    )
+      ? (rawData.status as NodeStatus)
+      : "pending";
+    const priority = (NODE_PRIORITIES as readonly string[]).includes(
+      String(rawData.priority),
+    )
+      ? (rawData.priority as NodePriority)
+      : "core";
+    const color = (CANVAS_NODE_COLORS as readonly string[]).includes(
+      String(rawData.color),
+    )
+      ? (rawData.color as CanvasNodeColor)
+      : "cream";
+    const dueDate =
+      typeof rawData.dueDate === "string" && /^\d{4}-\d{2}-\d{2}$/.test(rawData.dueDate)
+        ? rawData.dueDate
+        : null;
+    const notesMd =
+      typeof rawData.notesMd === "string" ? rawData.notesMd.slice(0, 20000) : "";
+
+    const tasks = Array.isArray(rawData.tasks)
+      ? rawData.tasks
+          .filter((t): t is Record<string, unknown> => Boolean(t) && typeof t === "object")
+          .map((t, tIdx) => ({
+            id: typeof t.id === "string" && t.id.trim() ? t.id.trim() : `${rawId}-t${tIdx}`,
+            title:
+              typeof t.title === "string" && t.title.trim()
+                ? t.title.trim().slice(0, 200)
+                : "Task",
+            isCompleted: Boolean(t.isCompleted),
+          }))
+      : [];
+
+    const links = Array.isArray(rawData.links)
+      ? rawData.links
+          .filter(
+            (l): l is Record<string, unknown> =>
+              Boolean(l) &&
+              typeof l === "object" &&
+              typeof (l as Record<string, unknown>).url === "string" &&
+              /^https?:\/\//i.test(String((l as Record<string, unknown>).url)),
+          )
+          .map((l, lIdx) => ({
+            id: typeof l.id === "string" && l.id.trim() ? l.id.trim() : `${rawId}-l${lIdx}`,
+            title:
+              typeof l.title === "string" && l.title.trim()
+                ? l.title.trim().slice(0, 120)
+                : "Link",
+            url: String(l.url),
+          }))
+      : [];
+
+    const cleanNode: CanvasNode = {
+      id: rawId,
+      type: "sketch",
+      position: {
+        x: parsedX ?? fallbackX,
+        y: parsedY ?? fallbackY,
+      },
+      data: {
+        title,
+        status,
+        priority,
+        color,
+        dueDate,
+        notesMd,
+        tasks,
+        links,
+        isMilestone: typeof rawData.isMilestone === "boolean" ? rawData.isMilestone : undefined,
+      },
+    };
+
+    nodes.push(cleanNode);
+    nodeMap.set(rawId, cleanNode);
+  });
+
+  const edges: CanvasEdge[] = [];
+  const edgeIds = new Set<string>();
+
+  rawEdges.forEach((item, index) => {
+    if (!item || typeof item !== "object" || Array.isArray(item)) return;
+    const e = item as Record<string, unknown>;
+    const source = typeof e.source === "string" ? e.source.trim() : "";
+    const target = typeof e.target === "string" ? e.target.trim() : "";
+    if (!source || !target || source === target) return;
+
+    const sourceNode = nodeMap.get(source);
+    const targetNode = nodeMap.get(target);
+    if (!sourceNode || !targetNode) return;
+
+    const id =
+      typeof e.id === "string" && e.id.trim()
+        ? e.id.trim()
+        : `e-${source}-${target}-${index}`;
+    if (edgeIds.has(id)) return;
+    edgeIds.add(id);
+
+    const inferred = inferHandlesFromPositions(sourceNode, targetNode);
+    const sourceHandle = normalizeHandleId(e.sourceHandle) ?? inferred.sourceHandle;
+    const targetHandle = normalizeHandleId(e.targetHandle) ?? inferred.targetHandle;
+
+    const edgeData =
+      e.data && typeof e.data === "object" && !Array.isArray(e.data)
+        ? (e.data as Record<string, unknown>)
+        : {};
+    const style: ConnectorStyle =
+      edgeData.style === "dotted" ? "dotted" : "solid";
+    const label =
+      typeof edgeData.label === "string" ? edgeData.label.slice(0, 60) : undefined;
+
+    edges.push({
+      id,
+      source,
+      target,
+      sourceHandle,
+      targetHandle,
+      type: "sketch",
+      data: label ? { style, label } : { style },
+    });
+  });
+
+  return { nodes, edges };
 }

@@ -87,9 +87,9 @@ function WorkspaceInner({
         onRedo={redo}
         onAutoTidy={() => {
           autoTidy();
-          window.setTimeout(() => void fitView({ padding: 0.25 }), 60);
+          window.setTimeout(() => void fitView({ padding: 0.2, maxZoom: 1 }), 80);
         }}
-        onFitView={() => void fitView({ padding: 0.25 })}
+        onFitView={() => void fitView({ padding: 0.2, maxZoom: 1 })}
         onToggleView={setViewMode}
         onOpenShare={canShare ? () => setShareOpen(true) : undefined}
       />
