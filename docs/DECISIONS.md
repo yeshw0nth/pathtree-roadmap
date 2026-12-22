@@ -56,3 +56,13 @@
 - **Context:** Next.js 16.5.1 replaces the `middleware.ts` file convention with `proxy.ts` (same request interception semantics, zero deprecation warnings).
 - **Decision:** Implement Supabase SSR cookie refresh and optimistic UX redirects in `src/proxy.ts` delegating to `src/lib/supabase/proxy.ts`. Never treat `proxy.ts` as the security boundary—every Server Component, Server Action, and Route Handler verifies auth via `src/lib/dal/auth.ts` (`supabase.auth.getUser()`).
 - **Consequences:** Clean Next.js 16 build with zero middleware deprecation warnings and defense-in-depth auth enforcement.
+
+## ADR-007: Sketch Canvas v2 — Local-First `canvas_data jsonb` & Colocated Region
+- **Date:** 2026-12-22
+- **Status:** Accepted (supersedes ADR-002's rigid 3-column layout for v2 canvas)
+- **Context:** Users want an Excalidraw-meets-roadmap.sh drag-and-drop canvas with instant local edits and debounced autosave (~700ms). Per-click multi-table writes with `revalidatePath` and strict self-colliding `version` checks created noticeable latency and false conflict banners. Additionally, Vercel functions in `eu-west-1` (invalid Vercel region string) were not explicitly colocated via Vercel's `dub1` region code with the Supabase `aws-0-eu-west-1` project.
+- **Decision:**
+  1. Add `canvas_data jsonb` and `last_edited_by uuid` to `public.roadmaps` (keeping legacy `roadmap_nodes`, `roadmap_node_tasks`, and `roadmap_node_links` intact per Gate 2 expand-and-contract) and backfill existing roadmaps automatically.
+  2. Persist the full Zod-validated `canvas_data` snapshot in one roundtrip via the `public.save_roadmap_canvas` `SECURITY DEFINER` RPC (allowing owners + `editor` collaborators to update ONLY `canvas_data`/`last_edited_by`/`updated_at`, skipping `revalidatePath`, and raising a soft `'conflict'` response only when `last_edited_by <> auth.uid()` and `updated_at > expected_updated_at`).
+  3. Set `vercel.json` `"regions": ["dub1"]` to match the verified `aws-0-eu-west-1` Supabase database region (easy 1-line swap to `"bom1"` or `"sin1"` if Supabase is ever relocated).
+- **Consequences:** Instant drag/sprout/edit interactions with single-query autosave, zero false self-collision banners, and existing roadmaps preserved without data loss. Legacy relational tables remain until a dedicated contract migration after v2 ships cleanly.

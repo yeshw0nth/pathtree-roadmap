@@ -28,9 +28,7 @@ async function PublicRoadmapContent({ params }: PublicRoadmapPageProps) {
       <AppHeader userEmail={user?.email} showDashboardLink={Boolean(user)} />
       <PublicRoadmapView
         roadmap={data.roadmap}
-        nodes={data.nodes}
-        tasks={data.tasks}
-        links={data.links}
+        canvasData={data.canvasData}
         todayIso={todayIso}
         isAuthenticated={Boolean(user)}
       />
@@ -42,9 +40,9 @@ export default function PublicRoadmapPage(props: PublicRoadmapPageProps) {
   return (
     <Suspense
       fallback={
-        <div className="mx-auto flex w-full max-w-6xl flex-col gap-6 px-4 py-8 sm:px-6">
-          <Skeleton className="h-32 w-full rounded-xl" />
-          <Skeleton className="mx-auto h-20 w-full max-w-xs rounded-xl" />
+        <div className="mx-auto flex h-[calc(100vh-3.5rem)] w-full flex-col items-center justify-center gap-6 bg-canvas-bg px-4">
+          <Skeleton className="h-12 w-full max-w-xl rounded-2xl" />
+          <Skeleton className="h-32 w-64 rounded-2xl" />
         </div>
       }
     >

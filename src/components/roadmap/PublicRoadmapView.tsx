@@ -4,45 +4,27 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { CopyPlus, Loader2 } from "lucide-react";
 import { cloneRoadmapAction } from "@/lib/actions/roadmaps";
-import type {
-  RoadmapLinkItem,
-  RoadmapNodeItem,
-  RoadmapRecord,
-  RoadmapTaskItem,
-} from "@/lib/dal/roadmaps";
+import type { RoadmapRecord } from "@/lib/dal/roadmaps";
+import type { CanvasData } from "@/lib/schemas/canvas";
 import { Button } from "@/components/ui/button";
-import { NodeDetailDrawer } from "@/components/roadmap/NodeDetailDrawer";
-import { RoadmapCanvas } from "@/components/roadmap/RoadmapCanvas";
+import { SketchRoadmapWorkspace } from "@/components/canvas/SketchRoadmapWorkspace";
 
 interface PublicRoadmapViewProps {
   roadmap: RoadmapRecord;
-  nodes: RoadmapNodeItem[];
-  tasks: RoadmapTaskItem[];
-  links: RoadmapLinkItem[];
+  canvasData: CanvasData;
   todayIso: string;
   isAuthenticated: boolean;
 }
 
 export function PublicRoadmapView({
   roadmap,
-  nodes,
-  tasks,
-  links,
+  canvasData,
   todayIso,
   isAuthenticated,
 }: PublicRoadmapViewProps) {
   const router = useRouter();
-  const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [isCloning, startClone] = useTransition();
-
-  const selectedNode = nodes.find((n) => n.id === selectedNodeId) ?? null;
-  const selectedTasks = selectedNode
-    ? tasks.filter((t) => t.node_id === selectedNode.id)
-    : [];
-  const selectedLinks = selectedNode
-    ? links.filter((l) => l.node_id === selectedNode.id)
-    : [];
 
   function handleClone() {
     if (!isAuthenticated) {
@@ -62,55 +44,43 @@ export function PublicRoadmapView({
   }
 
   return (
-    <div className="flex flex-1 flex-col">
+    <div className="relative flex flex-1 flex-col">
       {errorMessage && (
-        <div className="mx-auto w-full max-w-6xl px-4 pt-4 sm:px-6">
-          <div
-            role="alert"
-            className="rounded-lg border border-destructive/40 bg-destructive/10 px-4 py-2.5 text-sm text-destructive"
-          >
-            {errorMessage}
-          </div>
+        <div
+          role="alert"
+          className="absolute top-20 left-1/2 z-40 max-w-md -translate-x-1/2 rounded-xl border border-destructive/40 bg-card px-4 py-2 text-xs text-destructive sketch-shadow-sm"
+        >
+          {errorMessage}
         </div>
       )}
 
-      <RoadmapCanvas
-        roadmap={roadmap}
-        nodes={nodes}
-        tasks={tasks}
-        links={links}
+      <SketchRoadmapWorkspace
+        data={{
+          roadmap,
+          role: "viewer_public",
+          canvasData,
+          members: [],
+          invites: [],
+        }}
         todayIso={todayIso}
-        selectedNodeId={selectedNodeId}
-        canEdit={false}
-        canShare={false}
+        appUrl=""
         backHref={isAuthenticated ? "/dashboard" : null}
-        headerAction={
+        extraToolbarAction={
           <Button
             type="button"
+            size="sm"
             disabled={isCloning}
             onClick={handleClone}
-            className="min-h-11 sm:min-h-9"
+            className="min-h-8 gap-1 rounded-xl px-3 text-xs"
           >
             {isCloning ? (
-              <Loader2 className="size-4 animate-spin" />
+              <Loader2 className="size-3.5 animate-spin" />
             ) : (
-              <CopyPlus className="size-4" />
+              <CopyPlus className="size-3.5" />
             )}
-            Clone to My Maps
+            Clone
           </Button>
         }
-        onSelectNode={setSelectedNodeId}
-      />
-
-      <NodeDetailDrawer
-        key={selectedNode?.id ?? "none"}
-        roadmapId={roadmap.id}
-        node={selectedNode}
-        tasks={selectedTasks}
-        links={selectedLinks}
-        canEdit={false}
-        onClose={() => setSelectedNodeId(null)}
-        onMutated={() => router.refresh()}
       />
     </div>
   );
