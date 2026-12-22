@@ -5,7 +5,7 @@ import { getRoadmapEditorData } from "@/lib/dal/roadmaps";
 import { validatePublicEnv } from "@/lib/env";
 import { getSafeAppUrl } from "@/lib/roadmap-utils";
 import { AppHeader } from "@/components/layout/AppHeader";
-import { RoadmapEditorShell } from "@/components/roadmap/RoadmapEditorShell";
+import { SketchRoadmapWorkspace } from "@/components/canvas/SketchRoadmapWorkspace";
 import { Skeleton } from "@/components/ui/skeleton";
 
 interface RoadmapPageProps {
@@ -35,7 +35,7 @@ async function RoadmapContent({ params }: RoadmapPageProps) {
   return (
     <>
       <AppHeader userEmail={user.email} />
-      <RoadmapEditorShell data={data} todayIso={todayIso} appUrl={appUrl} />
+      <SketchRoadmapWorkspace data={data} todayIso={todayIso} appUrl={appUrl} />
     </>
   );
 }
@@ -44,13 +44,9 @@ export default function RoadmapPage(props: RoadmapPageProps) {
   return (
     <Suspense
       fallback={
-        <div className="mx-auto flex w-full max-w-6xl flex-col gap-6 px-4 py-8 sm:px-6">
-          <Skeleton className="h-32 w-full rounded-xl" />
-          <div className="flex flex-col items-center gap-6">
-            <Skeleton className="h-20 w-full max-w-xs rounded-xl" />
-            <Skeleton className="h-20 w-full max-w-xs rounded-xl" />
-            <Skeleton className="h-20 w-full max-w-xs rounded-xl" />
-          </div>
+        <div className="mx-auto flex h-[calc(100vh-3.5rem)] w-full flex-col items-center justify-center gap-6 bg-canvas-bg px-4">
+          <Skeleton className="h-12 w-full max-w-xl rounded-2xl" />
+          <Skeleton className="h-32 w-64 rounded-2xl" />
         </div>
       }
     >

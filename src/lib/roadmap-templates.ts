@@ -1,4 +1,10 @@
 import type {
+  CanvasData,
+  CanvasEdge,
+  CanvasNode,
+} from "@/lib/schemas/canvas";
+import { getColorForPriority } from "@/lib/canvas-utils";
+import type {
   BranchSide,
   ConnectorStyle,
   NodeKind,
@@ -365,4 +371,127 @@ export const ROADMAP_TEMPLATES: RoadmapTemplate[] = [
 
 export function getTemplateById(id: TemplateId): RoadmapTemplate | undefined {
   return ROADMAP_TEMPLATES.find((template) => template.id === id);
+}
+
+/**
+ * Generates a pre-positioned, color-coded hand-drawn `CanvasData` tree for any
+ * starter template (center spine milestones at `x = 0`, branches at `±330`).
+ */
+export function buildTemplateCanvasData(templateId: TemplateId): CanvasData {
+  const template = getTemplateById(templateId);
+  if (!template || template.nodes.length === 0) {
+    return { nodes: [], edges: [] };
+  }
+
+  const nodes: CanvasNode[] = [];
+  const edges: CanvasEdge[] = [];
+  const milestonePos = new Map<string, { x: number; y: number; id: string }>();
+
+  const milestones = template.nodes
+    .filter((seed) => !seed.parentKey)
+    .slice()
+    .sort((a, b) => a.sortOrder - b.sortOrder);
+
+  let prevMilestoneId: string | null = null;
+  let currentY = 0;
+
+  for (const ms of milestones) {
+    const msId = `tpl-${template.id}-${ms.key}`;
+    milestonePos.set(ms.key, { x: 0, y: currentY, id: msId });
+
+    nodes.push({
+      id: msId,
+      type: "sketch",
+      position: { x: 0, y: currentY },
+      data: {
+        title: ms.title,
+        status: "pending",
+        priority: ms.priority,
+        color: getColorForPriority(ms.priority, true),
+        dueDate: null,
+        notesMd: ms.notesMd,
+        tasks: ms.tasks.map((title, idx) => ({
+          id: `${msId}-t${idx}`,
+          title,
+          isCompleted: false,
+        })),
+        links: ms.links.map((link, idx) => ({
+          id: `${msId}-l${idx}`,
+          title: link.title,
+          url: link.url,
+        })),
+        isMilestone: true,
+      },
+    });
+
+    if (prevMilestoneId) {
+      edges.push({
+        id: `e-${prevMilestoneId}-${msId}`,
+        source: prevMilestoneId,
+        target: msId,
+        sourceHandle: "bottom",
+        targetHandle: "top",
+        type: "sketch",
+        data: { style: "solid" },
+      });
+    }
+
+    const branches = template.nodes
+      .filter((seed) => seed.parentKey === ms.key)
+      .slice()
+      .sort((a, b) => a.sortOrder - b.sortOrder);
+
+    let leftIdx = 0;
+    let rightIdx = 0;
+
+    for (const branch of branches) {
+      const branchId = `tpl-${template.id}-${branch.key}`;
+      const isLeft = branch.branchSide === "left";
+      const x = isLeft ? -340 : 340;
+      const y = currentY + (isLeft ? leftIdx : rightIdx) * 120;
+      if (isLeft) leftIdx += 1;
+      else rightIdx += 1;
+
+      nodes.push({
+        id: branchId,
+        type: "sketch",
+        position: { x, y },
+        data: {
+          title: branch.title,
+          status: "pending",
+          priority: branch.priority,
+          color: getColorForPriority(branch.priority, false),
+          dueDate: null,
+          notesMd: branch.notesMd,
+          tasks: branch.tasks.map((title, idx) => ({
+            id: `${branchId}-t${idx}`,
+            title,
+            isCompleted: false,
+          })),
+          links: branch.links.map((link, idx) => ({
+            id: `${branchId}-l${idx}`,
+            title: link.title,
+            url: link.url,
+          })),
+          isMilestone: false,
+        },
+      });
+
+      edges.push({
+        id: `e-${msId}-${branchId}`,
+        source: msId,
+        target: branchId,
+        sourceHandle: isLeft ? "left" : "right",
+        targetHandle: isLeft ? "right" : "left",
+        type: "sketch",
+        data: { style: branch.connectorStyle },
+      });
+    }
+
+    const extraRows = Math.max(0, Math.max(leftIdx, rightIdx) - 1);
+    currentY += 190 + extraRows * 90;
+    prevMilestoneId = msId;
+  }
+
+  return { nodes, edges };
 }

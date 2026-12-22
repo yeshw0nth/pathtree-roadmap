@@ -256,11 +256,13 @@ export type Database = {
       }
       roadmaps: {
         Row: {
+          canvas_data: NonNullable<Json>
           created_at: string
           deleted_at: string | null
           description: string
           id: string
           is_public: boolean
+          last_edited_by: string | null
           owner_id: string
           share_slug: string
           target_date: string | null
@@ -271,11 +273,13 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          canvas_data?: NonNullable<Json>
           created_at?: string
           deleted_at?: string | null
           description?: string
           id?: string
           is_public?: boolean
+          last_edited_by?: string | null
           owner_id: string
           share_slug: string
           target_date?: string | null
@@ -285,11 +289,13 @@ export type Database = {
           version?: number
         }
         Update: {
+          canvas_data?: NonNullable<Json>
           created_at?: string
           deleted_at?: string | null
           description?: string
           id?: string
           is_public?: boolean
+          last_edited_by?: string | null
           owner_id?: string
           share_slug?: string
           target_date?: string | null
@@ -309,7 +315,16 @@ export type Database = {
       can_edit_roadmap: { Args: { p_roadmap_id: string }; Returns: boolean }
       can_read_roadmap: { Args: { p_roadmap_id: string }; Returns: boolean }
       clone_public_roadmap: { Args: { p_share_slug: string }; Returns: string }
+      is_roadmap_member: { Args: { p_roadmap_id: string }; Returns: boolean }
       is_roadmap_owner: { Args: { p_roadmap_id: string }; Returns: boolean }
+      save_roadmap_canvas: {
+        Args: {
+          p_canvas_data: Json
+          p_expected_updated_at?: string
+          p_roadmap_id: string
+        }
+        Returns: Json
+      }
     }
     Enums: {
       [_ in never]: never

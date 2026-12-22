@@ -4,7 +4,10 @@ import { revalidatePath } from "next/cache";
 import type { z } from "zod";
 import { err, ok, type ActionResult } from "@/lib/action-result";
 import { getCurrentUser } from "@/lib/dal/auth";
-import { getTemplateById } from "@/lib/roadmap-templates";
+import {
+  buildTemplateCanvasData,
+  getTemplateById,
+} from "@/lib/roadmap-templates";
 import {
   generateInviteToken,
   generateShortSlug,
@@ -21,7 +24,12 @@ import {
   updateRoadmapMetaSchema,
   zodFieldErrors,
 } from "@/lib/schemas/roadmap";
+import {
+  saveRoadmapCanvasSchema,
+  type CanvasData,
+} from "@/lib/schemas/canvas";
 import { createClient } from "@/lib/supabase/server";
+import type { Json } from "@/types/supabase";
 
 export type CreateRoadmapInput = z.input<typeof createRoadmapSchema>;
 export type UpdateRoadmapMetaInput = z.input<typeof updateRoadmapMetaSchema>;
@@ -31,6 +39,10 @@ export type CreateInviteLinkInput = z.input<typeof createInviteLinkSchema>;
 export type AcceptInviteInput = z.input<typeof acceptInviteSchema>;
 export type RemoveMemberInput = z.input<typeof removeMemberSchema>;
 export type CloneRoadmapInput = z.input<typeof cloneRoadmapSchema>;
+export type SaveRoadmapCanvasInput = z.input<typeof saveRoadmapCanvasSchema>;
+export type SaveRoadmapCanvasResult =
+  | { status: "ok"; updatedAt: string; lastEditedBy: string }
+  | { status: "conflict"; updatedAt: string; lastEditedBy: string };
 
 const INVITE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 const INVITE_MAX_USES = 25;
@@ -66,6 +78,8 @@ export async function createRoadmapAction(
   const template = getTemplateById(parsed.data.templateId);
   const supabase = await createClient();
 
+  const initialCanvas = buildTemplateCanvasData(parsed.data.templateId);
+
   const { data: roadmap, error: roadmapError } = await supabase
     .from("roadmaps")
     .insert({
@@ -75,6 +89,8 @@ export async function createRoadmapAction(
       timeframe_type: parsed.data.timeframeType,
       target_date: parsed.data.targetDate,
       share_slug: generateShortSlug(10),
+      canvas_data: initialCanvas as unknown as NonNullable<Json>,
+      last_edited_by: user.id,
     })
     .select("id")
     .single();
@@ -534,4 +550,62 @@ export async function cloneRoadmapAction(
 
   revalidatePath("/dashboard");
   return ok({ id: newRoadmapId });
+}
+
+/**
+ * Single-query local-first canvas save via `save_roadmap_canvas` RPC.
+ * Intentionally skips `revalidatePath` so rapid drags/edits never block the UI,
+ * and avoids self-collision conflicts when the same user saves rapidly.
+ */
+export async function saveRoadmapCanvasAction(
+  input: SaveRoadmapCanvasInput,
+): Promise<ActionResult<SaveRoadmapCanvasResult>> {
+  const user = await getCurrentUser();
+  if (!user) {
+    return err("Please sign in to save your roadmap.");
+  }
+
+  const parsed = saveRoadmapCanvasSchema.safeParse(input);
+  if (!parsed.success) {
+    return err(
+      "Could not validate canvas changes.",
+      zodFieldErrors(parsed.error),
+    );
+  }
+
+  const supabase = await createClient();
+  const payload: CanvasData = parsed.data.canvasData;
+
+  const { data, error } = await supabase.rpc("save_roadmap_canvas", {
+    p_roadmap_id: parsed.data.roadmapId,
+    p_canvas_data: payload as unknown as Json,
+    p_expected_updated_at: parsed.data.expectedUpdatedAt ?? undefined,
+  });
+
+  if (error || !data || typeof data !== "object" || Array.isArray(data)) {
+    logRoadmapError("roadmap_canvas_save_failed", user.id, error ?? {});
+    return err(
+      getDatabaseErrorMessage(error, "Could not save canvas changes."),
+    );
+  }
+
+  const record = data as {
+    status?: string;
+    updated_at?: string;
+    last_edited_by?: string;
+  };
+
+  if (record.status === "conflict" && record.updated_at && record.last_edited_by) {
+    return ok({
+      status: "conflict",
+      updatedAt: record.updated_at,
+      lastEditedBy: record.last_edited_by,
+    });
+  }
+
+  return ok({
+    status: "ok",
+    updatedAt: record.updated_at ?? new Date().toISOString(),
+    lastEditedBy: record.last_edited_by ?? user.id,
+  });
 }

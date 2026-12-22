@@ -1,5 +1,6 @@
+import { calculateCanvasProgress } from "@/lib/canvas-utils";
+import { parseCanvasData, type CanvasData } from "@/lib/schemas/canvas";
 import {
-  calculateRoadmapProgress,
   type MemberRole,
   type RoadmapProgress,
   type TimeframeType,
@@ -33,6 +34,7 @@ export interface RoadmapRecord {
   share_slug: string;
   version: number;
   updated_at: string;
+  last_edited_by: string | null;
 }
 
 export interface RoadmapNodeItem {
@@ -88,9 +90,7 @@ export interface RoadmapInviteItem {
 export interface RoadmapDetailData {
   roadmap: RoadmapRecord;
   role: RoadmapAccessRole;
-  nodes: RoadmapNodeItem[];
-  tasks: RoadmapTaskItem[];
-  links: RoadmapLinkItem[];
+  canvasData: CanvasData;
   members: RoadmapMemberItem[];
   invites: RoadmapInviteItem[];
 }
@@ -107,7 +107,7 @@ export async function getDashboardData(
   let ownedQuery = supabase
     .from("roadmaps")
     .select(
-      "id, owner_id, title, description, timeframe_type, target_date, is_public, share_slug, updated_at",
+      "id, owner_id, title, description, timeframe_type, target_date, is_public, share_slug, updated_at, canvas_data",
     )
     .eq("owner_id", userId)
     .is("deleted_at", null)
@@ -147,7 +147,7 @@ export async function getDashboardData(
     let sharedQuery = supabase
       .from("roadmaps")
       .select(
-        "id, owner_id, title, description, timeframe_type, target_date, is_public, share_slug, updated_at",
+        "id, owner_id, title, description, timeframe_type, target_date, is_public, share_slug, updated_at, canvas_data",
       )
       .in("id", sharedIds)
       .neq("owner_id", userId)
@@ -166,38 +166,25 @@ export async function getDashboardData(
     sharedRows = sharedRes.data ?? [];
   }
 
-  const allIds = [
-    ...ownedRows.map((r) => r.id),
-    ...sharedRows.map((r) => r.id),
-  ];
-
-  const statusesByRoadmap = new Map<string, { status: string }[]>();
-  if (allIds.length > 0) {
-    const { data: nodeRows } = await supabase
-      .from("roadmap_nodes")
-      .select("roadmap_id, status")
-      .in("roadmap_id", allIds)
-      .limit(2000);
-
-    for (const row of nodeRows ?? []) {
-      const list = statusesByRoadmap.get(row.roadmap_id);
-      if (list) {
-        list.push({ status: row.status });
-      } else {
-        statusesByRoadmap.set(row.roadmap_id, [{ status: row.status }]);
-      }
-    }
-  }
-
   const mapRow = (
     row: (typeof ownedRows)[number],
     role: "owner" | MemberRole,
-  ): DashboardRoadmapItem => ({
-    ...row,
-    timeframe_type: row.timeframe_type as TimeframeType,
-    role,
-    progress: calculateRoadmapProgress(statusesByRoadmap.get(row.id) ?? []),
-  });
+  ): DashboardRoadmapItem => {
+    const parsed = parseCanvasData(row.canvas_data);
+    return {
+      id: row.id,
+      owner_id: row.owner_id,
+      title: row.title,
+      description: row.description,
+      timeframe_type: row.timeframe_type as TimeframeType,
+      target_date: row.target_date,
+      is_public: row.is_public,
+      share_slug: row.share_slug,
+      updated_at: row.updated_at,
+      role,
+      progress: calculateCanvasProgress(parsed.nodes),
+    };
+  };
 
   return {
     myRoadmaps: ownedRows.map((row) => mapRow(row, "owner")),
@@ -216,7 +203,7 @@ export async function getRoadmapEditorData(
   const { data: roadmap } = await supabase
     .from("roadmaps")
     .select(
-      "id, owner_id, title, description, timeframe_type, target_date, is_public, share_slug, version, updated_at",
+      "id, owner_id, title, description, timeframe_type, target_date, is_public, share_slug, version, updated_at, last_edited_by, canvas_data",
     )
     .eq("id", roadmapId)
     .is("deleted_at", null)
@@ -228,28 +215,7 @@ export async function getRoadmapEditorData(
 
   const isOwner = roadmap.owner_id === userId;
 
-  const [nodesRes, tasksRes, linksRes, membersRes, invitesRes] = await Promise.all([
-    supabase
-      .from("roadmap_nodes")
-      .select(
-        "id, roadmap_id, parent_id, node_kind, branch_side, connector_style, title, status, priority, due_date, notes_md, sort_order, version, created_at",
-      )
-      .eq("roadmap_id", roadmapId)
-      .order("sort_order", { ascending: true })
-      .order("created_at", { ascending: true })
-      .limit(200),
-    supabase
-      .from("roadmap_node_tasks")
-      .select("id, node_id, roadmap_id, title, is_completed, sort_order")
-      .eq("roadmap_id", roadmapId)
-      .order("sort_order", { ascending: true })
-      .limit(1000),
-    supabase
-      .from("roadmap_node_links")
-      .select("id, node_id, roadmap_id, title, url")
-      .eq("roadmap_id", roadmapId)
-      .order("created_at", { ascending: true })
-      .limit(500),
+  const [membersRes, invitesRes] = await Promise.all([
     supabase
       .from("roadmap_members")
       .select("id, user_id, role, created_at")
@@ -278,11 +244,21 @@ export async function getRoadmapEditorData(
   }
 
   return {
-    roadmap,
+    roadmap: {
+      id: roadmap.id,
+      owner_id: roadmap.owner_id,
+      title: roadmap.title,
+      description: roadmap.description,
+      timeframe_type: roadmap.timeframe_type,
+      target_date: roadmap.target_date,
+      is_public: roadmap.is_public,
+      share_slug: roadmap.share_slug,
+      version: roadmap.version,
+      updated_at: roadmap.updated_at,
+      last_edited_by: roadmap.last_edited_by,
+    },
     role,
-    nodes: nodesRes.data ?? [],
-    tasks: tasksRes.data ?? [],
-    links: linksRes.data ?? [],
+    canvasData: parseCanvasData(roadmap.canvas_data),
     members,
     invites: invitesRes.data ?? [],
   };
@@ -290,13 +266,13 @@ export async function getRoadmapEditorData(
 
 export async function getPublicRoadmapData(
   shareSlug: string,
-): Promise<Omit<RoadmapDetailData, "members" | "invites" | "role"> | null> {
+): Promise<{ roadmap: RoadmapRecord; canvasData: CanvasData } | null> {
   const supabase = await createClient();
 
   const { data: roadmap } = await supabase
     .from("roadmaps")
     .select(
-      "id, owner_id, title, description, timeframe_type, target_date, is_public, share_slug, version, updated_at",
+      "id, owner_id, title, description, timeframe_type, target_date, is_public, share_slug, version, updated_at, last_edited_by, canvas_data",
     )
     .eq("share_slug", shareSlug)
     .eq("is_public", true)
@@ -307,34 +283,20 @@ export async function getPublicRoadmapData(
     return null;
   }
 
-  const [nodesRes, tasksRes, linksRes] = await Promise.all([
-    supabase
-      .from("roadmap_nodes")
-      .select(
-        "id, roadmap_id, parent_id, node_kind, branch_side, connector_style, title, status, priority, due_date, notes_md, sort_order, version, created_at",
-      )
-      .eq("roadmap_id", roadmap.id)
-      .order("sort_order", { ascending: true })
-      .order("created_at", { ascending: true })
-      .limit(200),
-    supabase
-      .from("roadmap_node_tasks")
-      .select("id, node_id, roadmap_id, title, is_completed, sort_order")
-      .eq("roadmap_id", roadmap.id)
-      .order("sort_order", { ascending: true })
-      .limit(1000),
-    supabase
-      .from("roadmap_node_links")
-      .select("id, node_id, roadmap_id, title, url")
-      .eq("roadmap_id", roadmap.id)
-      .order("created_at", { ascending: true })
-      .limit(500),
-  ]);
-
   return {
-    roadmap,
-    nodes: nodesRes.data ?? [],
-    tasks: tasksRes.data ?? [],
-    links: linksRes.data ?? [],
+    roadmap: {
+      id: roadmap.id,
+      owner_id: roadmap.owner_id,
+      title: roadmap.title,
+      description: roadmap.description,
+      timeframe_type: roadmap.timeframe_type,
+      target_date: roadmap.target_date,
+      is_public: roadmap.is_public,
+      share_slug: roadmap.share_slug,
+      version: roadmap.version,
+      updated_at: roadmap.updated_at,
+      last_edited_by: roadmap.last_edited_by,
+    },
+    canvasData: parseCanvasData(roadmap.canvas_data),
   };
 }
