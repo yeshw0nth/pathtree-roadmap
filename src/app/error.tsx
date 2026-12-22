@@ -2,6 +2,8 @@
 
 import { useEffect } from "react";
 import { Button } from "@/components/ui/button";
+import { Mascot } from "@/components/ui/mascot";
+import { Tape } from "@/components/ui/tape";
 
 function getErrorDigest(error: unknown): string | undefined {
   if (error instanceof Error && "digest" in error) {
@@ -21,17 +23,19 @@ export default function ErrorBoundary({
   const digest = getErrorDigest(error);
 
   useEffect(() => {
-    // Sentry reporting hook:
-    // if (process.env.NEXT_PUBLIC_SENTRY_DSN) {
-    //   Sentry.captureException(error);
-    // }
     console.error("[app:error]", { digest });
   }, [error, digest]);
 
   return (
     <main className="flex min-h-screen items-center justify-center bg-background p-6 text-foreground">
-      <div className="w-full max-w-md rounded-xl border border-border bg-card p-6 text-card-foreground">
-        <h1 className="text-xl font-semibold tracking-tight">
+      <div className="relative w-full max-w-md rounded-xl border border-sketch-ink/30 bg-card p-6 pt-8 text-center text-card-foreground sketch-wobble sketch-shadow">
+        <div className="pointer-events-none absolute -top-2.5 left-1/2 -translate-x-1/2">
+          <Tape kind="masking" length={58} height={14} seed="app-err-tape" />
+        </div>
+        <div className="mb-2 flex justify-center">
+          <Mascot pose="oops" size={88} seed="app-err-stubby" label="Stubby apologizing for error" />
+        </div>
+        <h1 className="font-hand text-2xl font-bold tracking-tight">
           Something went wrong
         </h1>
         <p className="mt-2 max-w-prose text-sm text-muted-foreground">
@@ -43,7 +47,7 @@ export default function ErrorBoundary({
             Reference ID: {digest}
           </p>
         ) : null}
-        <div className="mt-6 flex items-center gap-3">
+        <div className="mt-6 flex items-center justify-center gap-3">
           <Button type="button" className="min-h-11 px-5" onClick={() => reset()}>
             Try Again
           </Button>

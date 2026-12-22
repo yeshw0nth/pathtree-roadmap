@@ -2,22 +2,12 @@
 
 import { useCallback, useEffect, useState } from "react";
 import {
-  autoTidyCanvasLayout,
-  canRedo,
-  canUndo,
-  createCanvasId,
-  createHistoryState,
-  pushHistory,
-  redoHistory,
-  spawnNodeInDirection,
-  undoHistory,
+  applyTidyWithSnapshot, canRedo, canUndo, createCanvasId, createHistoryState,
+  createSketchCardNode, createStickerNode, createStickyNode, promoteStickyToNode,
+  pushHistory, redoHistory, restoreUntidyPositions, spawnNodeInDirection, undoHistory,
 } from "@/lib/canvas-utils";
-import type {
-  CanvasData,
-  CanvasHandleId,
-  CanvasNode,
-  CanvasNodeData,
-} from "@/lib/schemas/canvas";
+import { duplicateCanvasNode, reverseCanvasEdge } from "@/lib/canvas-actions-helper";
+import type { CanvasData, CanvasHandleId, CanvasNode, CanvasNodeData } from "@/lib/schemas/canvas";
 
 interface UseCanvasHistoryOptions {
   initialCanvas: CanvasData;
@@ -26,100 +16,113 @@ interface UseCanvasHistoryOptions {
   onSelectNode: (nodeId: string | null) => void;
 }
 
+const buildMilestone = (position: { x: number; y: number }, isFirst: boolean): CanvasNode => ({
+  id: createCanvasId("n"),
+  type: "sketch",
+  position,
+  data: {
+    title: isFirst ? "Start Here" : "New Milestone",
+    status: "pending", priority: "core", color: isFirst ? "butter" : "cream",
+    dueDate: null, notesMd: "", tasks: [], links: [], isMilestone: true,
+    kind: "milestone", rotationDeg: 0, isPinnedStraight: false, stickerScale: 1,
+  },
+});
+
 export function useCanvasHistory({
-  initialCanvas,
-  canEdit,
-  onChange,
-  onSelectNode,
+  initialCanvas, canEdit, onChange, onSelectNode,
 }: UseCanvasHistoryOptions) {
   const [history, setHistory] = useState(() => createHistoryState(initialCanvas));
   const canvas = history.present;
+  const hasPreTidySnapshot = Boolean(canvas.meta?.preTidyPositions);
 
-  const commitCanvas = useCallback(
-    (next: CanvasData) => {
-      setHistory((prev) => pushHistory(prev, next));
-      onChange(next);
-    },
-    [onChange],
-  );
+  const commitCanvas = useCallback((next: CanvasData) => {
+    setHistory((prev) => pushHistory(prev, next));
+    onChange(next);
+  }, [onChange]);
 
   const setTransientNodes = useCallback((nextNodes: CanvasNode[]) => {
-    setHistory((prev) => ({
-      ...prev,
-      present: { ...prev.present, nodes: nextNodes },
-    }));
+    setHistory((prev) => ({ ...prev, present: { ...prev.present, nodes: nextNodes } }));
   }, []);
 
-  const addNode = useCallback(() => {
-    const idx = canvas.nodes.length;
-    const newNode: CanvasNode = {
-      id: createCanvasId("n"),
-      type: "sketch",
-      position: { x: (idx % 3) * 60 - 60, y: idx * 80 },
-      data: {
-        title: idx === 0 ? "Start Here" : "New Milestone",
-        status: "pending",
-        priority: "core",
-        color: idx === 0 ? "butter" : "cream",
-        dueDate: null,
-        notesMd: "",
-        tasks: [],
-        links: [],
-        isMilestone: true,
-      },
-    };
-    commitCanvas({ ...canvas, nodes: [...canvas.nodes, newNode] });
-    onSelectNode(newNode.id);
+  const appendNode = useCallback((node: CanvasNode) => {
+    commitCanvas({ ...canvas, nodes: [...canvas.nodes, node] });
+    onSelectNode(node.id);
+    return node.id;
   }, [canvas, commitCanvas, onSelectNode]);
 
-  const sproutNode = useCallback(
-    (sourceNodeId: string, direction: CanvasHandleId) => {
-      const result = spawnNodeInDirection(canvas, sourceNodeId, direction);
-      if (!result) return;
-      commitCanvas(result.canvas);
-      onSelectNode(result.newNode.id);
-    },
-    [canvas, commitCanvas, onSelectNode],
-  );
+  const addNodeAt = useCallback((pos: { x: number; y: number }) =>
+    appendNode(buildMilestone(pos, canvas.nodes.length === 0)), [appendNode, canvas.nodes.length]);
+  const addNode = useCallback(() => {
+    const idx = canvas.nodes.length;
+    return addNodeAt({ x: (idx % 3) * 60 - 60, y: idx * 80 });
+  }, [canvas.nodes.length, addNodeAt]);
+  const addStickyAt = useCallback((pos: { x: number; y: number }) => appendNode(createStickyNode(pos)), [appendNode]);
+  const addSketchAt = useCallback((pos: { x: number; y: number }) => appendNode(createSketchCardNode(pos)), [appendNode]);
+  const addStickerAt = useCallback((pos: { x: number; y: number }, key: string) => appendNode(createStickerNode(pos, key)), [appendNode]);
 
-  const updateNode = useCallback(
-    (nodeId: string, patch: Partial<CanvasNodeData>) => {
-      commitCanvas({
-        ...canvas,
-        nodes: canvas.nodes.map((n) =>
-          n.id === nodeId ? { ...n, data: { ...n.data, ...patch } } : n,
-        ),
-      });
-    },
-    [canvas, commitCanvas],
-  );
+  const sproutNode = useCallback((sourceNodeId: string, direction: CanvasHandleId) => {
+    const res = spawnNodeInDirection(canvas, sourceNodeId, direction);
+    if (!res) return;
+    commitCanvas(res.canvas);
+    onSelectNode(res.newNode.id);
+  }, [canvas, commitCanvas, onSelectNode]);
 
-  const toggleNodeDone = useCallback(
-    (nodeId: string) => {
-      const target = canvas.nodes.find((n) => n.id === nodeId);
-      if (!target) return;
-      updateNode(nodeId, {
-        status: target.data.status === "done" ? "pending" : "done",
-      });
-    },
-    [canvas.nodes, updateNode],
-  );
-
-  const deleteNode = useCallback(
-    (nodeId: string) => {
-      commitCanvas({
-        ...canvas,
-        nodes: canvas.nodes.filter((n) => n.id !== nodeId),
-        edges: canvas.edges.filter((e) => e.source !== nodeId && e.target !== nodeId),
-      });
-      onSelectNode(null);
-    },
-    [canvas, commitCanvas, onSelectNode],
-  );
-
-  const autoTidy = useCallback(() => {
-    commitCanvas(autoTidyCanvasLayout(canvas));
+  const updateNode = useCallback((nodeId: string, patch: Partial<CanvasNodeData>) => {
+    commitCanvas({
+      ...canvas,
+      nodes: canvas.nodes.map((n) => (n.id === nodeId ? { ...n, data: { ...n.data, ...patch } } : n)),
+    });
   }, [canvas, commitCanvas]);
+
+  const duplicateNode = useCallback((nodeId: string) => {
+    const res = duplicateCanvasNode(canvas, nodeId);
+    if (!res) return;
+    commitCanvas(res.canvas);
+    onSelectNode(res.duplicated.id);
+  }, [canvas, commitCanvas, onSelectNode]);
+
+  const promoteSticky = useCallback((stickyId: string) => {
+    commitCanvas(promoteStickyToNode(canvas, stickyId, "branch"));
+  }, [canvas, commitCanvas]);
+
+  const toggleNodeDone = useCallback((nodeId: string) => {
+    const target = canvas.nodes.find((n) => n.id === nodeId);
+    if (target) updateNode(nodeId, { status: target.data.status === "done" ? "pending" : "done" });
+  }, [canvas.nodes, updateNode]);
+
+  const deleteNode = useCallback((nodeId: string) => {
+    commitCanvas({
+      ...canvas,
+      nodes: canvas.nodes.filter((n) => n.id !== nodeId),
+      edges: canvas.edges.filter((e) => e.source !== nodeId && e.target !== nodeId),
+    });
+    onSelectNode(null);
+  }, [canvas, commitCanvas, onSelectNode]);
+
+  const tidyOrUntidy = useCallback(() => {
+    commitCanvas(hasPreTidySnapshot ? restoreUntidyPositions(canvas) : applyTidyWithSnapshot(canvas));
+  }, [canvas, hasPreTidySnapshot, commitCanvas]);
+
+  const toggleEdgeStyle = useCallback((edgeId: string) => {
+    commitCanvas({
+      ...canvas,
+      edges: canvas.edges.map((e) =>
+        e.id === edgeId ? { ...e, data: { ...e.data, style: e.data?.style === "dotted" ? "solid" : "dotted" } } : e,
+      ),
+    });
+  }, [canvas, commitCanvas]);
+
+  const updateEdgeLabel = useCallback((edgeId: string, label: string) => {
+    commitCanvas({
+      ...canvas,
+      edges: canvas.edges.map((e) =>
+        e.id === edgeId ? { ...e, data: { style: e.data?.style ?? "solid", label: label || undefined } } : e,
+      ),
+    });
+  }, [canvas, commitCanvas]);
+
+  const reverseEdge = useCallback((edgeId: string) => commitCanvas(reverseCanvasEdge(canvas, edgeId)), [canvas, commitCanvas]);
+  const deleteEdge = useCallback((edgeId: string) => commitCanvas({ ...canvas, edges: canvas.edges.filter((e) => e.id !== edgeId) }), [canvas, commitCanvas]);
 
   const undo = useCallback(() => {
     setHistory((prev) => {
@@ -158,18 +161,9 @@ export function useCanvasHistory({
   }, [canEdit, undo, redo]);
 
   return {
-    canvas,
-    canUndo: canUndo(history),
-    canRedo: canRedo(history),
-    commitCanvas,
-    setTransientNodes,
-    addNode,
-    sproutNode,
-    updateNode,
-    toggleNodeDone,
-    deleteNode,
-    autoTidy,
-    undo,
-    redo,
+    canvas, hasPreTidySnapshot, canUndo: canUndo(history), canRedo: canRedo(history),
+    commitCanvas, setTransientNodes, addNode, addNodeAt, addStickyAt, addSketchAt, addStickerAt,
+    sproutNode, updateNode, duplicateNode, promoteSticky, toggleNodeDone, deleteNode,
+    tidyOrUntidy, toggleEdgeStyle, updateEdgeLabel, reverseEdge, deleteEdge, undo, redo,
   };
 }

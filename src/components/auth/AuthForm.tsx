@@ -14,6 +14,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { Tape } from "@/components/ui/tape";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 interface AuthFormProps {
@@ -111,9 +112,12 @@ export function AuthForm({ nextPath = "/dashboard" }: AuthFormProps) {
   }
 
   return (
-    <Card className="w-full max-w-md">
+    <Card className="relative w-full max-w-md border border-sketch-ink/30 sketch-wobble sketch-shadow pt-5">
+      <div className="pointer-events-none absolute -top-2.5 left-1/2 -translate-x-1/2">
+        <Tape kind="masking" length={64} height={16} seed="auth-card-tape" />
+      </div>
       <CardHeader>
-        <CardTitle className="text-lg font-semibold tracking-tight">
+        <CardTitle className="font-hand text-2xl font-bold tracking-tight">
           {mode === "signin" ? "Welcome back" : "Create your PathTree account"}
         </CardTitle>
         <CardDescription>

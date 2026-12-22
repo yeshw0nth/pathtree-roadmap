@@ -66,3 +66,28 @@
   2. Persist the full Zod-validated `canvas_data` snapshot in one roundtrip via the `public.save_roadmap_canvas` `SECURITY DEFINER` RPC (allowing owners + `editor` collaborators to update ONLY `canvas_data`/`last_edited_by`/`updated_at`, skipping `revalidatePath`, and raising a soft `'conflict'` response only when `last_edited_by <> auth.uid()` and `updated_at > expected_updated_at`).
   3. Set `vercel.json` `"regions": ["dub1"]` to match the verified `aws-0-eu-west-1` Supabase database region (easy 1-line swap to `"bom1"` or `"sin1"` if Supabase is ever relocated).
 - **Consequences:** Instant drag/sprout/edit interactions with single-query autosave, zero false self-collision banners, and existing roadmaps preserved without data loss. Legacy relational tables remain until a dedicated contract migration after v2 ships cleanly.
+
+## ADR-008: PathTree v3 — Looseleaf Paper Studio Integration & Safe Radix Avoidance
+- **Date:** 2026-12-22
+- **Status:** Accepted (Phase 1 Planning Complete)
+- **Context:** PathTree uses `shadcn/ui` `base-nova` (`@base-ui/react`). Researching the live `kevintngo/looseleaf` registry (`https://kevintngo.github.io/looseleaf/r/registry.json`, 213 items) confirmed 71 dependency-free UI items and 26 pure lib/hook/theme items, alongside 52 Radix UI items (`dialog`, `sheet`, `select`, `tabs`, `badge`, `context-menu`, `popover`, `sketchpad`, etc.). Additionally, `looseleaf-theme` provides only `:root`/light variables (no `.dark` block), `utils` expects `clsx`/`tailwind-merge` (PathTree uses `cn`), and composite blocks (`sticker-picker`, `error-404`, `error-500`) transitively pull `popover`/`button` that would collide with `@base-ui/react`.
+- **Decision:**
+  1. **Zero Overwrites on `@base-ui/react`:** Register `@looseleaf` in `components.json`, and install **only** verified zero-Radix core/art items (`ink`, `ink-art`, `ink-doodles`, `ink-mascots`, `ink-stickers`, `ink-paper`, `ink-paper-textures`, `ink-grain-textures`, `ink-recipes`, `ink-icons`, `mascot`, `stamp`, `sticker`, `sticky-note`, `tape`, `doodle`, `empty`, `sketch-export`, `menu-styles`, `use-paper-object`, `use-live-motion`). Never overwrite `src/components/ui/{button,dialog,sheet,select,tabs,badge,card,input,textarea,separator,skeleton}.tsx` or `src/lib/utils.ts`.
+  2. **Theme & Font Harmony:** Pair Kevin Sans (`font-hand`, `font-script`, `font-type`) with `Geist`/`Geist_Mono` (prefer self-hosted `.woff2` or graceful CSS fallback so CI builds never fail offline). Bridge `--ll-*` tokens explicitly onto BOTH `:root` (warm cream `#FCFBF4`) and `.dark` (chalkboard `#1D1C22`) in `src/app/globals.css` to maintain WCAG AA contrast.
+  3. **Radix-Free Adaptations:** Build custom Paper Context Menus using accessible React + `menu-styles.ts` (plus mobile long-press `Sheet`), build the Sticker Picker inside our existing `@base-ui/react` `Sheet`/`Dialog`, build Sketchpad Mini-Cards with a lightweight bounded SVG stroke pad + `sketch-export`, and compose `error-404`/`error-500` directly from `Mascot` + `Paper` + our existing `Button`.
+  4. **Backwards-Compatible `canvas_data` Schema Extensions:** All new fields optional with Zod `.default(...)` so existing saved roadmaps (e.g., `"Internship"`) load cleanly with zero data loss:
+     - `node.data.kind`: `'milestone' | 'branch' | 'stickyNote' | 'sketchCard' | 'sticker'` (progress bar counts ONLY `'milestone'` and `'branch'`).
+     - Sticky note metadata: `color`, `rotationDeg` (deterministic subtle tilt, pinnable straight `0°`), `text` / `title`.
+     - Sticker/stamp metadata: `stickerKey` (Looseleaf art key), `scale`, `rotationDeg`, plus optional `stampKey` badge on roadmap nodes.
+     - Sketch card metadata: compact bounded stroke array (`max 60` strokes, `max 200` points/stroke) so JSONB stays fast.
+     - Edge metadata: optional `label` text + `style` (`'solid' | 'dotted'`).
+     - Canvas metadata: `meta.preTidyPositions: Record<string, { x: number; y: number }> | null` enabling lossless **Tidy <-> Untidy** (Untidy restores only matching node `{ x, y }` coordinates without overwriting titles/notes/checklists/statuses, keeping newly added nodes intact).
+- **Consequences:** Playful authentic Looseleaf stationery polish across every route with zero `@base-ui/react`/Radix conflicts, full Dark Mode support, zero breaking DB migrations, and bounded JSONB payload sizes.
+
+### Vendored Looseleaf Patch Log (Keep on Future Registry Syncs)
+To pass React 19 / Next.js 16 strict ESLint rules with zero global rule suppression, 3 minimal edits were made inside vendored Looseleaf files in v3 Phase 2:
+1. `src/components/ui/boil.tsx` — removed redundant synchronous `setFrame(0)` inside `useEffect`.
+2. `src/components/ui/paper.tsx` — added targeted `eslint-disable react-hooks/refs` comment around the `hand` spread ref access.
+3. `src/lib/ink/react/hooks.ts` — updated `useMergedRef` to use `refsRef` + `setRefValue` helper.
+- **Note on upstream warnings:** `npm run lint` runs plain `eslint` (without `--max-warnings 0`). The 8 pre-existing upstream warnings in `src/lib/ink/*` and `src/hooks/use-mark-ink.tsx` exit `0` and do **not** fail GitHub Actions CI.
+- **Note on `tsconfig.json`:** `compilerOptions.target` was bumped from `ES2017` to `ES2020` to support the `/s` RegExp dotAll flag used inside vendored `src/lib/ink/paper/faces.ts`.

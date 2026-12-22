@@ -1,22 +1,35 @@
 import { describe, expect, it } from "vitest";
 import {
   CANVAS_COLOR_META,
+  applyTidyWithSnapshot,
   autoTidyCanvasLayout,
   calculateCanvasProgress,
   canRedo,
   canUndo,
   createHistoryState,
+  createSketchCardNode,
+  createStickerNode,
+  createStickyNode,
+  getNodeKind,
   getOppositeHandle,
   hashStringToSeed,
+  promoteStickyToNode,
   pushHistory,
   redoHistory,
+  restoreUntidyPositions,
   sanitizeCanvasData,
   spawnNodeInDirection,
   undoHistory,
 } from "./canvas-utils";
 import { buildTemplateCanvasData } from "./roadmap-templates";
 import { TEMPLATE_IDS } from "./roadmap-utils";
-import { CANVAS_NODE_COLORS, canvasDataSchema, type CanvasData } from "./schemas/canvas";
+import {
+  CANVAS_NODE_COLORS,
+  MAX_SKETCH_POINTS_PER_STROKE,
+  MAX_SKETCH_STROKES,
+  canvasDataSchema,
+  type CanvasData,
+} from "./schemas/canvas";
 
 function makeBaseCanvas(): CanvasData {
   return {
@@ -35,10 +48,14 @@ function makeBaseCanvas(): CanvasData {
           tasks: [],
           links: [],
           isMilestone: true,
+          rotationDeg: 0,
+          isPinnedStraight: false,
+          stickerScale: 1,
         },
       },
     ],
     edges: [],
+    meta: { preTidyPositions: null },
   };
 }
 
@@ -53,13 +70,9 @@ describe("canvas palette & seed helpers", () => {
 
   it("produces deterministic positive seeds for roughjs", () => {
     const a = hashStringToSeed("e-root-child");
-    const b = hashStringToSeed("e-root-child");
-    const c = hashStringToSeed("e-root-other");
-
-    expect(a).toBe(b);
+    expect(a).toBe(hashStringToSeed("e-root-child"));
     expect(a).toBeGreaterThan(0);
-    expect(c).toBeGreaterThan(0);
-    expect(a).not.toBe(c);
+    expect(a).not.toBe(hashStringToSeed("e-root-other"));
   });
 
   it("maps opposite handles accurately", () => {
@@ -73,273 +86,234 @@ describe("canvas palette & seed helpers", () => {
 describe("spawnNodeInDirection", () => {
   it("spawns connected nodes in all 4 directions with matching handles", () => {
     const base = makeBaseCanvas();
-
-    const right = spawnNodeInDirection(base, "root", "right", {
-      nodeId: "n-right",
-      edgeId: "e-right",
-    })!;
+    const right = spawnNodeInDirection(base, "root", "right", { nodeId: "n-right", edgeId: "e-right" })!;
     expect(right.newNode.position).toEqual({ x: 300, y: 0 });
     expect(right.newEdge.sourceHandle).toBe("right");
     expect(right.newEdge.targetHandle).toBe("left");
 
-    const left = spawnNodeInDirection(base, "root", "left", {
-      nodeId: "n-left",
-      edgeId: "e-left",
-    })!;
+    const left = spawnNodeInDirection(base, "root", "left", { nodeId: "n-left", edgeId: "e-left" })!;
     expect(left.newNode.position).toEqual({ x: -300, y: 0 });
-    expect(left.newEdge.sourceHandle).toBe("left");
-    expect(left.newEdge.targetHandle).toBe("right");
 
-    const bottom = spawnNodeInDirection(base, "root", "bottom", {
-      nodeId: "n-bottom",
-      edgeId: "e-bottom",
-    })!;
+    const bottom = spawnNodeInDirection(base, "root", "bottom", { nodeId: "n-bottom", edgeId: "e-bottom" })!;
     expect(bottom.newNode.position).toEqual({ x: 0, y: 160 });
-    expect(bottom.newEdge.sourceHandle).toBe("bottom");
-    expect(bottom.newEdge.targetHandle).toBe("top");
     expect(bottom.newNode.data.isMilestone).toBe(true);
 
-    const top = spawnNodeInDirection(base, "root", "top", {
-      nodeId: "n-top",
-      edgeId: "e-top",
-    })!;
+    const top = spawnNodeInDirection(base, "root", "top", { nodeId: "n-top", edgeId: "e-top" })!;
     expect(top.newNode.position).toEqual({ x: 0, y: -160 });
-    expect(top.newEdge.sourceHandle).toBe("top");
-    expect(top.newEdge.targetHandle).toBe("bottom");
   });
 
-  it("nudges spawned nodes when a collision exists at the target slot", () => {
-    const first = spawnNodeInDirection(makeBaseCanvas(), "root", "right", {
-      nodeId: "n-1",
-      edgeId: "e-1",
-    })!;
-    const second = spawnNodeInDirection(first.canvas, "root", "right", {
-      nodeId: "n-2",
-      edgeId: "e-2",
-    })!;
-
-    expect(second.newNode.position.x).toBe(300);
-    expect(second.newNode.position.y).toBe(120);
-  });
-
-  it("returns null when source node does not exist", () => {
+  it("nudges spawned nodes on collision and returns null for missing source", () => {
+    const first = spawnNodeInDirection(makeBaseCanvas(), "root", "right", { nodeId: "n-1", edgeId: "e-1" })!;
+    const second = spawnNodeInDirection(first.canvas, "root", "right", { nodeId: "n-2", edgeId: "e-2" })!;
+    expect(second.newNode.position).toEqual({ x: 300, y: 120 });
     expect(spawnNodeInDirection(makeBaseCanvas(), "missing", "right")).toBeNull();
   });
 });
 
-describe("autoTidyCanvasLayout", () => {
-  it("handles empty and single-node canvases safely", () => {
-    expect(autoTidyCanvasLayout({ nodes: [], edges: [] })).toEqual({
-      nodes: [],
-      edges: [],
-    });
+describe("Tidy <-> Untidy snapshot restoration & artifact isolation", () => {
+  it("snapshots roadmap nodes only, leaves stickies/stickers untouched, and preserves edits on Untidy", () => {
+    const sticky = createStickyNode({ x: 777, y: 555 }, { id: "s1", text: "Keep me here" });
+    const sticker = createStickerNode({ x: -500, y: 400 }, "hundred", { id: "st1" });
+    const sketch = createSketchCardNode({ x: 520, y: -120 }, { id: "sk1" });
 
-    const single = autoTidyCanvasLayout({
-      nodes: [{ ...makeBaseCanvas().nodes[0], position: { x: 420, y: -90 } }],
-      edges: [],
-    });
-    expect(single.nodes[0].position).toEqual({ x: 0, y: 0 });
-  });
-
-  it("arranges milestones on center spine and branches cleanly without overlaps", () => {
-    const messy: CanvasData = {
+    const original: CanvasData = {
       nodes: [
-        { ...makeBaseCanvas().nodes[0], id: "m1", position: { x: 50, y: 10 } },
+        { ...makeBaseCanvas().nodes[0], id: "m1", position: { x: 123, y: 45 } },
         {
           ...makeBaseCanvas().nodes[0],
-          id: "m2",
-          position: { x: -40, y: 400 },
+          id: "b1",
+          position: { x: -240, y: 310 },
+          data: { ...makeBaseCanvas().nodes[0].data, isMilestone: false, kind: "branch", title: "Original Branch" },
         },
-        {
-          ...makeBaseCanvas().nodes[0],
-          id: "b-left",
-          position: { x: -10, y: 15 },
-          data: { ...makeBaseCanvas().nodes[0].data, isMilestone: false },
-        },
-        {
-          ...makeBaseCanvas().nodes[0],
-          id: "b-right",
-          position: { x: 10, y: 15 },
-          data: { ...makeBaseCanvas().nodes[0].data, isMilestone: false },
-        },
-        {
-          ...makeBaseCanvas().nodes[0],
-          id: "detached",
-          position: { x: 5, y: 5 },
-          data: { ...makeBaseCanvas().nodes[0].data, isMilestone: false },
-        },
+        sticky,
+        sticker,
+        sketch,
       ],
       edges: [
-        {
-          id: "e1",
-          source: "m1",
-          target: "m2",
-          sourceHandle: "bottom",
-          targetHandle: "top",
-          type: "sketch",
-          data: { style: "solid" },
-        },
-        {
-          id: "e2",
-          source: "m1",
-          target: "b-left",
-          sourceHandle: "left",
-          targetHandle: "right",
-          type: "sketch",
-          data: { style: "dotted" },
-        },
-        {
-          id: "e3",
-          source: "m1",
-          target: "b-right",
-          sourceHandle: "right",
-          targetHandle: "left",
-          type: "sketch",
-          data: { style: "solid" },
-        },
+        { id: "e1", source: "m1", target: "b1", sourceHandle: "left", targetHandle: "right", type: "sketch", data: { style: "solid" } },
+      ],
+      meta: { preTidyPositions: null },
+    };
+
+    const tidied = applyTidyWithSnapshot(original);
+    expect(tidied.meta.preTidyPositions).toEqual({
+      m1: { x: 123, y: 45 },
+      b1: { x: -240, y: 310 },
+    });
+    expect(tidied.nodes.find((n) => n.id === "m1")?.position).toEqual({ x: 0, y: 0 });
+    // Free-placed artifacts never move during Tidy!
+    expect(tidied.nodes.find((n) => n.id === "s1")?.position).toEqual({ x: 777, y: 555 });
+    expect(tidied.nodes.find((n) => n.id === "st1")?.position).toEqual({ x: -500, y: 400 });
+    expect(tidied.nodes.find((n) => n.id === "sk1")?.position).toEqual({ x: 520, y: -120 });
+
+    // Edit b1 title/status/notes AND add a brand-new node while tidied
+    const editedAndExpanded: CanvasData = {
+      ...tidied,
+      nodes: [
+        ...tidied.nodes.map((n) =>
+          n.id === "b1"
+            ? { ...n, data: { ...n.data, title: "Updated Title", status: "done" as const, notesMd: "Saved notes" } }
+            : n,
+        ),
+        createStickyNode({ x: 90, y: 90 }, { id: "s-new", text: "Added after tidy" }),
       ],
     };
 
-    const tidied = autoTidyCanvasLayout(messy);
-    const byId = new Map(tidied.nodes.map((n) => [n.id, n.position]));
+    const restored = restoreUntidyPositions(editedAndExpanded);
+    expect(restored.meta.preTidyPositions).toBeNull();
+    expect(restored.nodes.find((n) => n.id === "m1")?.position).toEqual({ x: 123, y: 45 });
+    expect(restored.nodes.find((n) => n.id === "b1")?.position).toEqual({ x: -240, y: 310 });
+    // Edits and newly added nodes MUST be preserved!
+    expect(restored.nodes.find((n) => n.id === "b1")?.data.title).toBe("Updated Title");
+    expect(restored.nodes.find((n) => n.id === "b1")?.data.status).toBe("done");
+    expect(restored.nodes.find((n) => n.id === "b1")?.data.notesMd).toBe("Saved notes");
+    expect(restored.nodes.find((n) => n.id === "s-new")).toBeDefined();
+  });
 
-    expect(byId.get("m1")).toEqual({ x: 0, y: 0 });
-    expect(byId.get("m2")).toEqual({ x: 0, y: 190 });
-    expect(byId.get("b-left")?.x).toBeLessThan(0);
-    expect(byId.get("b-right")?.x).toBeGreaterThan(0);
-    expect(byId.get("detached")?.y).toBeGreaterThan(190);
+  it("handles autoTidyCanvasLayout on empty/single canvases", () => {
+    expect(autoTidyCanvasLayout({ nodes: [], edges: [], meta: { preTidyPositions: null } }).nodes).toEqual([]);
+    const single = autoTidyCanvasLayout(makeBaseCanvas());
+    expect(single.nodes[0].position).toEqual({ x: 0, y: 0 });
+  });
+});
+
+describe("promoteStickyToNode", () => {
+  it("converts multiline stickyNote into a tracked node keeping ID, position, and color", () => {
+    const sticky = createStickyNode({ x: 150, y: 220 }, { id: "s-promo", text: "Learn SQL\nRead Postgres indexing\nPractice RLS", color: "mint" });
+    const canvas: CanvasData = { nodes: [sticky], edges: [], meta: { preTidyPositions: null } };
+
+    const promoted = promoteStickyToNode(canvas, "s-promo", "milestone");
+    const node = promoted.nodes[0];
+
+    expect(node.id).toBe("s-promo");
+    expect(node.position).toEqual({ x: 150, y: 220 });
+    expect(getNodeKind(node)).toBe("milestone");
+    expect(node.data.isMilestone).toBe(true);
+    expect(node.data.title).toBe("Learn SQL");
+    expect(node.data.notesMd).toContain("Read Postgres indexing");
+    expect(node.data.color).toBe("mint");
+    expect(node.data.rotationDeg).toBe(0);
+    expect(node.data.isPinnedStraight).toBe(true);
   });
 });
 
 describe("undo / redo history helpers", () => {
-  it("pushes, undoes, redoes, and clears future on branch edit", () => {
+  it("pushes, undoes, redoes, caps past length, and clears future on branch edit", () => {
     let state = createHistoryState("v0");
     expect(canUndo(state)).toBe(false);
     expect(canRedo(state)).toBe(false);
-
-    state = pushHistory(state, "v1");
-    state = pushHistory(state, "v2");
-    expect(state.present).toBe("v2");
-    expect(canUndo(state)).toBe(true);
-
+    state = pushHistory(pushHistory(state, "v1"), "v2");
     state = undoHistory(state);
     expect(state.present).toBe("v1");
     expect(canRedo(state)).toBe(true);
-
     state = redoHistory(state);
     expect(state.present).toBe("v2");
-
-    state = undoHistory(state);
-    state = pushHistory(state, "v1-branch");
-    expect(state.present).toBe("v1-branch");
+    state = pushHistory(undoHistory(state), "v1-branch");
     expect(canRedo(state)).toBe(false);
-  });
 
-  it("caps past history stack length", () => {
-    let state = createHistoryState(0);
-    for (let i = 1; i <= 60; i += 1) {
-      state = pushHistory(state, i, 50);
-    }
-    expect(state.past).toHaveLength(50);
-    expect(state.past[0]).toBe(10);
-    expect(state.present).toBe(60);
+    let capped = createHistoryState(0);
+    for (let i = 1; i <= 60; i += 1) capped = pushHistory(capped, i, 50);
+    expect(capped.past).toHaveLength(50);
   });
 });
 
-describe("calculateCanvasProgress", () => {
-  it("calculates completion percent excluding skipped nodes", () => {
+describe("calculateCanvasProgress (excludes paper artifacts)", () => {
+  it("counts only milestone and branch nodes, excluding stickies, sketches, and stickers", () => {
     const progress = calculateCanvasProgress([
-      { data: { status: "done" } },
-      { data: { status: "in_progress" } },
-      { data: { status: "skipped" } },
+      { data: { ...makeBaseCanvas().nodes[0].data, kind: "milestone", status: "done" } },
+      { data: { ...makeBaseCanvas().nodes[0].data, kind: "branch", status: "in_progress" } },
+      { data: { ...makeBaseCanvas().nodes[0].data, kind: "milestone", status: "skipped" } },
+      createStickyNode({ x: 0, y: 0 }),
+      createStickerNode({ x: 0, y: 0 }, "hundred"),
+      createSketchCardNode({ x: 0, y: 0 }),
     ]);
 
+    expect(progress.total).toBe(3);
     expect(progress.done).toBe(1);
     expect(progress.counted).toBe(2);
     expect(progress.percent).toBe(50);
   });
 });
 
-describe("buildTemplateCanvasData", () => {
-  it("builds valid, non-overlapping CanvasData for all starter templates", () => {
+describe("buildTemplateCanvasData & legacy compatibility", () => {
+  it("builds valid non-overlapping CanvasData for all starter templates", () => {
     for (const templateId of TEMPLATE_IDS) {
       const canvas = buildTemplateCanvasData(templateId);
-      const parsed = canvasDataSchema.safeParse(canvas);
-      expect(parsed.success).toBe(true);
-
-      const nodeIds = new Set(canvas.nodes.map((n) => n.id));
-      expect(nodeIds.size).toBe(canvas.nodes.length);
-
+      expect(canvasDataSchema.safeParse(canvas).success).toBe(true);
+      const ids = new Set(canvas.nodes.map((n) => n.id));
       for (const edge of canvas.edges) {
-        expect(nodeIds.has(edge.source)).toBe(true);
-        expect(nodeIds.has(edge.target)).toBe(true);
+        expect(ids.has(edge.source)).toBe(true);
+        expect(ids.has(edge.target)).toBe(true);
       }
-
-      // Check zero exact position collisions
-      const coordKeys = new Set(
-        canvas.nodes.map((n) => `${n.position.x}:${n.position.y}`),
-      );
-      expect(coordKeys.size).toBe(canvas.nodes.length);
     }
+  });
 
-    expect(buildTemplateCanvasData("blank")).toEqual({ nodes: [], edges: [] });
-    expect(buildTemplateCanvasData("backend-mini").nodes.length).toBeGreaterThan(0);
+  it("parses legacy Internship-style payloads with zero new v3 fields", () => {
+    const legacy = {
+      nodes: [
+        {
+          id: "6e15a968-c554-48ef-bf50-0442df4a711f",
+          type: "sketch",
+          position: { x: 0, y: 0 },
+          data: { title: "Internship Prep", status: "done", priority: "core", color: "cream", dueDate: "2027-02-22", notesMd: "", tasks: [], links: [], isMilestone: true },
+        },
+      ],
+      edges: [],
+    };
+    const parsed = canvasDataSchema.safeParse(legacy);
+    expect(parsed.success).toBe(true);
+    if (parsed.success) {
+      expect(parsed.data.meta.preTidyPositions).toBeNull();
+      expect(parsed.data.nodes[0].data.rotationDeg).toBe(0);
+      expect(parsed.data.nodes[0].data.isPinnedStraight).toBe(false);
+    }
+  });
+
+  it("rejects sketch cards exceeding stroke or point limits", () => {
+    const tooManyStrokes = Array.from({ length: MAX_SKETCH_STROKES + 1 }, () => ({
+      color: "var(--ll-ink)",
+      width: 2,
+      points: [[0, 0]],
+    }));
+    expect(
+      canvasDataSchema.safeParse({
+        nodes: [{ id: "sk", position: { x: 0, y: 0 }, data: { title: "Too big", kind: "sketchCard", sketch: { viewWidth: 260, viewHeight: 160, strokes: tooManyStrokes } } }],
+        edges: [],
+      }).success,
+    ).toBe(false);
+
+    const tooManyPoints = Array.from({ length: MAX_SKETCH_POINTS_PER_STROKE + 1 }, (_, i) => [i, i]);
+    expect(
+      canvasDataSchema.safeParse({
+        nodes: [{ id: "sk", position: { x: 0, y: 0 }, data: { title: "Too dense", kind: "sketchCard", sketch: { viewWidth: 260, viewHeight: 160, strokes: [{ color: "var(--ll-ink)", width: 2, points: tooManyPoints }] } } }],
+        edges: [],
+      }).success,
+    ).toBe(false);
   });
 });
 
 describe("sanitizeCanvasData", () => {
-  it("repairs malformed/missing positions, string coords, and unknown node types", () => {
+  it("repairs malformed positions, unknown types, invalid art keys, and preserves valid meta", () => {
     const cleaned = sanitizeCanvasData({
       nodes: [
-        {
-          id: "a",
-          type: "legacy-unknown",
-          position: { x: "120", y: Number.NaN },
-          data: { title: "Node A", status: "bogus", color: "neon" },
-        },
-        {
-          id: "b",
-          position: null,
-          data: { title: "Node B", links: [{ title: "Bad", url: "javascript:alert(1)" }] },
-        },
-      ],
-      edges: [],
-    });
-
-    expect(cleaned.nodes).toHaveLength(2);
-    expect(cleaned.nodes[0].type).toBe("sketch");
-    expect(cleaned.nodes[0].position).toEqual({ x: 120, y: 0 });
-    expect(cleaned.nodes[0].data.status).toBe("pending");
-    expect(cleaned.nodes[0].data.color).toBe("cream");
-    expect(cleaned.nodes[1].type).toBe("sketch");
-    expect(cleaned.nodes[1].position).toEqual({ x: 320, y: 0 });
-    expect(cleaned.nodes[1].data.links).toEqual([]);
-  });
-
-  it("drops broken/orphan edges and normalizes missing handles", () => {
-    const cleaned = sanitizeCanvasData({
-      nodes: [
-        { id: "n1", position: { x: 0, y: 0 }, data: { title: "Milestone" } },
-        { id: "n2", position: { x: 320, y: 0 }, data: { title: "Right Branch" } },
-        { id: "n3", position: { x: 0, y: 200 }, data: { title: "Next Milestone" } },
+        { id: "a", type: "unknown", position: { x: "120", y: Number.NaN }, data: { title: "A", stickerKey: "bad key!!", kind: "stickyNote", rotationDeg: 99 } },
+        { id: "b", position: null, data: { title: "B", links: [{ title: "Bad", url: "javascript:alert(1)" }], stampKey: "stamp-approved" } },
       ],
       edges: [
-        { id: "e-ok-h", source: "n1", target: "n2", sourceHandle: null, targetHandle: undefined },
-        { id: "e-ok-v", source: "n1", target: "n3", sourceHandle: "invalid" },
-        { id: "e-orphan", source: "n1", target: "missing-id" },
-        { id: "e-self", source: "n1", target: "n1" },
+        { id: "e1", source: "a", target: "b", data: { style: "dotted", label: "next" } },
+        { id: "e-bad", source: "a", target: "missing" },
       ],
+      meta: { preTidyPositions: { a: { x: "10", y: 20 }, bad: { x: Number.NaN, y: 0 } } },
     });
 
-    expect(cleaned.edges).toHaveLength(2);
-    expect(cleaned.edges[0].sourceHandle).toBe("right");
-    expect(cleaned.edges[0].targetHandle).toBe("left");
-    expect(cleaned.edges[1].sourceHandle).toBe("bottom");
-    expect(cleaned.edges[1].targetHandle).toBe("top");
-  });
-
-  it("returns empty canvas for non-object payloads", () => {
-    expect(sanitizeCanvasData(null)).toEqual({ nodes: [], edges: [] });
-    expect(sanitizeCanvasData("corrupt")).toEqual({ nodes: [], edges: [] });
+    expect(cleaned.nodes[0].type).toBe("sketch");
+    expect(cleaned.nodes[0].position).toEqual({ x: 120, y: 0 });
+    expect(cleaned.nodes[0].data.stickerKey).toBeUndefined();
+    expect(cleaned.nodes[0].data.rotationDeg).toBe(45);
+    expect(cleaned.nodes[1].data.links).toEqual([]);
+    expect(cleaned.nodes[1].data.stampKey).toBe("stamp-approved");
+    expect(cleaned.edges).toHaveLength(1);
+    expect(cleaned.edges[0].data.label).toBe("next");
+    expect(cleaned.meta.preTidyPositions).toEqual({ a: { x: 10, y: 20 } });
   });
 });

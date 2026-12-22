@@ -380,7 +380,7 @@ export function getTemplateById(id: TemplateId): RoadmapTemplate | undefined {
 export function buildTemplateCanvasData(templateId: TemplateId): CanvasData {
   const template = getTemplateById(templateId);
   if (!template || template.nodes.length === 0) {
-    return { nodes: [], edges: [] };
+    return { nodes: [], edges: [], meta: { preTidyPositions: null } };
   }
 
   const nodes: CanvasNode[] = [];
@@ -421,6 +421,10 @@ export function buildTemplateCanvasData(templateId: TemplateId): CanvasData {
           url: link.url,
         })),
         isMilestone: true,
+        kind: "milestone",
+        rotationDeg: 0,
+        isPinnedStraight: false,
+        stickerScale: 1,
       },
     });
 
@@ -474,6 +478,10 @@ export function buildTemplateCanvasData(templateId: TemplateId): CanvasData {
             url: link.url,
           })),
           isMilestone: false,
+          kind: "branch",
+          rotationDeg: 0,
+          isPinnedStraight: false,
+          stickerScale: 1,
         },
       });
 
@@ -493,5 +501,5 @@ export function buildTemplateCanvasData(templateId: TemplateId): CanvasData {
     prevMilestoneId = msId;
   }
 
-  return { nodes, edges };
+  return { nodes, edges, meta: { preTidyPositions: null } };
 }

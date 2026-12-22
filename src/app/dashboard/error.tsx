@@ -1,8 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { AlertCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Mascot } from "@/components/ui/mascot";
+import { Tape } from "@/components/ui/tape";
 import {
   Card,
   CardContent,
@@ -19,12 +20,13 @@ export default function DashboardError({
 }) {
   return (
     <main className="mx-auto flex min-h-[70vh] w-full max-w-lg items-center justify-center px-4 py-12">
-      <Card className="w-full text-center">
+      <Card className="relative w-full border border-sketch-ink/30 pt-6 text-center sketch-wobble sketch-shadow">
+        <div className="pointer-events-none absolute -top-2.5 left-1/2 -translate-x-1/2">
+          <Tape kind="masking" length={58} height={14} seed="dash-err-tape" />
+        </div>
         <CardHeader className="items-center">
-          <div className="mb-1 flex size-10 items-center justify-center rounded-lg bg-destructive/10 text-destructive">
-            <AlertCircle className="size-5" />
-          </div>
-          <CardTitle>Could not load your roadmaps</CardTitle>
+          <Mascot pose="unplug" size={88} seed="dash-err-stubby" label="Stubby with unplugged cable" />
+          <CardTitle className="font-hand text-2xl font-bold">Could not load your roadmaps</CardTitle>
           <CardDescription>
             Something interrupted loading your workspace. Your saved roadmaps are safe.
           </CardDescription>

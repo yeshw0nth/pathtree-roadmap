@@ -1,6 +1,6 @@
 "use client";
 
-import { memo, useEffect, useRef } from "react";
+import { memo, useEffect, useRef, useState } from "react";
 import {
   BaseEdge,
   EdgeLabelRenderer,
@@ -9,7 +9,6 @@ import {
   type EdgeProps,
 } from "@xyflow/react";
 import rough from "roughjs";
-import { Trash2 } from "lucide-react";
 import { hashStringToSeed } from "@/lib/canvas-utils";
 import type { ConnectorStyle } from "@/lib/roadmap-utils";
 
@@ -17,8 +16,12 @@ export interface SketchEdgeData {
   style: ConnectorStyle;
   label?: string;
   canEdit?: boolean;
+  dimmed?: boolean;
+  onUpdateLabel?: (edgeId: string, nextLabel: string) => void;
   onToggleStyle?: (edgeId: string) => void;
   onDeleteEdge?: (edgeId: string) => void;
+  editingLabel?: boolean;
+  onFinishLabelEdit?: () => void;
   [key: string]: unknown;
 }
 
@@ -36,7 +39,19 @@ function SketchEdgeComponent({
   selected,
 }: EdgeProps<SketchFlowEdge>) {
   const groupRef = useRef<SVGGElement | null>(null);
+  const inputRef = useRef<HTMLInputElement | null>(null);
+  const [localEditing, setLocalEditing] = useState(false);
+
   const edgeStyle: ConnectorStyle = data?.style === "dotted" ? "dotted" : "solid";
+  const isEditing = localEditing || Boolean(data?.editingLabel);
+  const dimmed = Boolean(data?.dimmed);
+
+  useEffect(() => {
+    if (isEditing) {
+      inputRef.current?.focus();
+      inputRef.current?.select();
+    }
+  }, [isEditing]);
 
   const [edgePath, labelX, labelY] = getSmoothStepPath({
     sourceX,
@@ -51,10 +66,7 @@ function SketchEdgeComponent({
   useEffect(() => {
     const group = groupRef.current;
     if (!group) return;
-    while (group.firstChild) {
-      group.removeChild(group.firstChild);
-    }
-
+    while (group.firstChild) group.removeChild(group.firstChild);
     const svgEl = group.ownerSVGElement;
     if (!svgEl) return;
 
@@ -71,10 +83,17 @@ function SketchEdgeComponent({
     group.appendChild(drawn);
   }, [edgePath, id, edgeStyle, selected]);
 
+  function commitLabel(raw: string) {
+    const trimmed = raw.trim().slice(0, 60);
+    setLocalEditing(false);
+    data?.onFinishLabelEdit?.();
+    if (trimmed !== (data?.label ?? "")) {
+      data?.onUpdateLabel?.(id, trimmed);
+    }
+  }
+
   return (
-    <>
-      {/* Subtle fallback stroke keeps edges visible even before roughjs draws,
-          plus wide transparent hit target for effortless clicking. */}
+    <g style={{ opacity: dimmed ? 0.18 : 1, transition: "opacity 180ms ease" }}>
       <BaseEdge
         id={id}
         path={edgePath}
@@ -88,37 +107,55 @@ function SketchEdgeComponent({
       <BaseEdge
         id={`${id}-hit`}
         path={edgePath}
-        style={{ stroke: "transparent", strokeWidth: 16 }}
+        style={{ stroke: "transparent", strokeWidth: 18 }}
       />
       <g ref={groupRef} className="pointer-events-none" />
 
-      {selected && data?.canEdit && (
+      {(isEditing || data?.label) && (
         <EdgeLabelRenderer>
           <div
             style={{
               transform: `translate(-50%, -50%) translate(${labelX}px, ${labelY}px)`,
+              opacity: dimmed ? 0.2 : 1,
             }}
-            className="nodrag nopan pointer-events-auto absolute flex items-center gap-1 rounded-full border border-border bg-card px-2 py-1 text-[11px] sketch-shadow-sm"
+            className="nodrag nopan pointer-events-auto absolute"
+            onDoubleClick={(e) => {
+              if (!data?.canEdit) return;
+              e.stopPropagation();
+              setLocalEditing(true);
+            }}
           >
-            <button
-              type="button"
-              onClick={() => data.onToggleStyle?.(id)}
-              className="rounded px-1.5 py-0.5 font-medium text-foreground hover:bg-muted"
-            >
-              {edgeStyle === "dotted" ? "Make Solid" : "Make Dotted"}
-            </button>
-            <button
-              type="button"
-              aria-label="Delete connection"
-              onClick={() => data.onDeleteEdge?.(id)}
-              className="rounded p-0.5 text-muted-foreground hover:bg-muted hover:text-destructive"
-            >
-              <Trash2 className="size-3.5" />
-            </button>
+            {isEditing ? (
+              <input
+                ref={inputRef}
+                defaultValue={data?.label ?? ""}
+                maxLength={60}
+                onBlur={(e) => commitLabel(e.currentTarget.value)}
+                onKeyDown={(e) => {
+                  e.stopPropagation();
+                  if (e.key === "Enter") commitLabel(e.currentTarget.value);
+                  if (e.key === "Escape") {
+                    setLocalEditing(false);
+                    data?.onFinishLabelEdit?.();
+                  }
+                }}
+                placeholder="Label…"
+                aria-label="Edge wire label"
+                className="w-28 rounded-full border border-sketch-ink bg-card px-2.5 py-0.5 text-center font-hand text-xs text-foreground outline-none focus:ring-2 focus:ring-ring sketch-shadow-sm"
+              />
+            ) : (
+              <span
+                className={`inline-flex max-w-36 truncate rounded-full border border-sketch-ink/40 bg-card/95 px-2 py-0.5 font-hand text-[11px] font-medium text-foreground sketch-shadow-sm ${
+                  data?.canEdit ? "cursor-text" : ""
+                }`}
+              >
+                {data?.label}
+              </span>
+            )}
           </div>
         </EdgeLabelRenderer>
       )}
-    </>
+    </g>
   );
 }
 

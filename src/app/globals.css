@@ -4,13 +4,97 @@
 
 @custom-variant dark (&:is(.dark *));
 
+/* Self-hosted Kevin Sans (MIT) — 3 tuned roles for Looseleaf labels, titles, and stamps */
+@font-face {
+  font-family: "Kevin Sans";
+  src: url("/fonts/KevinSans-Regular.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Kevin Sans";
+  src: url("/fonts/KevinSans-Bold.woff2") format("woff2");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Kevin Sans Hand";
+  src: url("/fonts/KevinSans-Regular.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+  size-adjust: 88%;
+  ascent-override: 120.45%;
+  descent-override: 60.23%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: "Kevin Sans Hand";
+  src: url("/fonts/KevinSans-Bold.woff2") format("woff2");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+  size-adjust: 88%;
+  ascent-override: 120.45%;
+  descent-override: 60.23%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: "Kevin Sans Script";
+  src: url("/fonts/KevinSans-Regular.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+  size-adjust: 75%;
+  ascent-override: 128%;
+  descent-override: 40%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: "Kevin Sans Script";
+  src: url("/fonts/KevinSans-Bold.woff2") format("woff2");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+  size-adjust: 75%;
+  ascent-override: 128%;
+  descent-override: 40%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: "Kevin Sans Type";
+  src: url("/fonts/KevinSans-Regular.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+  size-adjust: 82%;
+  ascent-override: 85.37%;
+  descent-override: 36.59%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: "Kevin Sans Type";
+  src: url("/fonts/KevinSans-Bold.woff2") format("woff2");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+  size-adjust: 82%;
+  ascent-override: 85.37%;
+  descent-override: 36.59%;
+  line-gap-override: 0%;
+}
+
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-geist-mono), ui-monospace, monospace;
-  --font-heading: var(--font-hand), var(--font-geist-sans), ui-sans-serif, sans-serif;
-  --font-hand: var(--font-hand), var(--font-geist-sans), ui-sans-serif, sans-serif;
+  --font-heading: "Kevin Sans Hand", var(--font-hand), var(--font-geist-sans), cursive;
+  --font-hand: "Kevin Sans Hand", var(--font-hand), var(--font-geist-sans), cursive;
+  --font-script: "Kevin Sans Script", var(--font-hand), cursive;
+  --font-type: "Kevin Sans Type", var(--font-geist-mono), ui-monospace, monospace;
   --color-canvas-bg: var(--canvas-bg);
   --color-canvas-dot: var(--canvas-dot);
   --color-sketch-ink: var(--sketch-ink);
@@ -122,6 +206,77 @@
   --sketch-rose-fg: #4f1722;
   --sketch-rose-border: #a63d52;
 
+  /* Looseleaf --ll-* tokens (harmonized with PathTree Light cream #FCFBF4) */
+  --ll-shade: 48 35 20;
+  --ll-shadow-k: 0.7;
+  --ll-wobble: 1;
+  --ll-misreg-k: 1;
+  --ll-bleed: 6;
+  --ll-stroke-fine: 1.7;
+  --ll-desk: #ede7d9;
+  --ll-desk-deep: #dfd6c3;
+  --ll-paper: #fcfbf4;
+  --ll-paper-shade: #eee8da;
+  --ll-slip: #fbf8f1;
+  --ll-card: #fffdf6;
+  --ll-graph: #f4f7ef;
+  --ll-kraft: #dcc8a3;
+  --ll-check: #dfe9d8;
+  --ll-pad: #f8f2de;
+  --ll-photo: #fffdf6;
+  --ll-rule-blue: #8fb0d4;
+  --ll-rule-red: #d9776a;
+  --ll-pad-rule: #b2c3dc;
+  --ll-check-rule: #7fa37c;
+  --ll-sticky-yellow: #f7e38a;
+  --ll-sticky-green: #cfe6a8;
+  --ll-sticky-orange: #f7c08e;
+  --ll-sticky-pink: #f6b8b0;
+  --ll-sticky-blue: #bcd8f0;
+  --ll-ink: #2a2420;
+  --ll-ink-soft: #4a423b;
+  --ll-ink-muted: #4a433c;
+  --ll-ink-you: #2c4f9e;
+  --ll-pencil: #6b6660;
+  --ll-pencil-text: #5a554e;
+  --ll-pencil-mark: #8e887f;
+  --ll-red: #c2412d;
+  --ll-green: #3b7a4b;
+  --ll-marker: #df6b3c;
+  --ll-orange-text: #a4502a;
+  --ll-hi: #f8dc4c;
+  --ll-hi-deep: #a87f0c;
+  --ll-focus: #2c4f9e;
+  --ll-link-hover: #1f3b7a;
+  --ll-check-ink: #2f6b45;
+  --ll-check-no: #b23a28;
+  --ll-tomato: #e8483a;
+  --ll-tangerine: #f59a2f;
+  --ll-lemon: #fbd63a;
+  --ll-grass: #5db85c;
+  --ll-teal: #2fb1a3;
+  --ll-sky: #4aa8e8;
+  --ll-grape: #8f6fd6;
+  --ll-bubblegum: #f38bb8;
+  --ll-tape: rgb(246 244 236 / 0.65);
+  --ll-tape-edge: rgb(140 135 120 / 0.35);
+  --ll-wet-ink-from: #15110e;
+  --ll-umber: rgb(var(--ll-shade));
+  --ll-line: var(--ll-pencil-mark);
+  --ll-line-soft: color-mix(in srgb, var(--ll-pencil-mark) 55%, transparent);
+  --ll-link: var(--ll-ink-you);
+  --ll-input-ink: var(--ll-ink-you);
+  --ll-caret: var(--ll-ink-you);
+  --ll-placeholder: var(--ll-pencil-text);
+  --ll-hi-select: color-mix(in srgb, var(--ll-hi) 62%, transparent);
+  --ll-selection-text: var(--ll-ink);
+  --ll-riso: var(--ll-marker);
+  --ll-stamp-fill: color-mix(in srgb, var(--ll-marker) 50%, transparent);
+  --ll-stamp-fill-red: color-mix(in srgb, var(--ll-red) 28%, transparent);
+  --ll-stamp-fill-green: color-mix(in srgb, var(--ll-green) 24%, transparent);
+  --ll-diff-add: color-mix(in srgb, var(--ll-green) 16%, transparent);
+  --ll-diff-del: color-mix(in srgb, var(--ll-red) 14%, transparent);
+
   --status-done: oklch(0.94 0.05 155);
   --status-done-fg: oklch(0.3 0.11 155);
   --status-done-border: oklch(0.75 0.09 155);
@@ -189,6 +344,58 @@
   --sketch-rose: #3e242c;
   --sketch-rose-fg: #f9c6d0;
   --sketch-rose-border: #de7e92;
+
+  /* Looseleaf --ll-* Dark Mode chalkboard overrides (WCAG AA contrast) */
+  --ll-shade: 0 0 0;
+  --ll-shadow-k: 0.9;
+  --ll-desk: #16151a;
+  --ll-desk-deep: #111015;
+  --ll-paper: #23212a;
+  --ll-paper-shade: #2d2b36;
+  --ll-slip: #26242e;
+  --ll-card: #282631;
+  --ll-graph: #222526;
+  --ll-kraft: #4a3f2f;
+  --ll-check: #233026;
+  --ll-pad: #2f2c23;
+  --ll-photo: #2b2933;
+  --ll-rule-blue: #4f6a87;
+  --ll-rule-red: #9c534b;
+  --ll-pad-rule: #4b5a73;
+  --ll-check-rule: #557853;
+  --ll-sticky-yellow: #4d421f;
+  --ll-sticky-green: #2c4226;
+  --ll-sticky-orange: #4d321f;
+  --ll-sticky-pink: #4a2a2d;
+  --ll-sticky-blue: #22384d;
+  --ll-ink: #f1ede4;
+  --ll-ink-soft: #d5cfc4;
+  --ll-ink-muted: #b8b2c0;
+  --ll-ink-you: #96b8ff;
+  --ll-pencil: #a8a19a;
+  --ll-pencil-text: #c2bbb2;
+  --ll-pencil-mark: #7c7670;
+  --ll-red: #f08273;
+  --ll-green: #7dd194;
+  --ll-marker: #f2946b;
+  --ll-orange-text: #f5aa84;
+  --ll-hi: #8a7520;
+  --ll-hi-deep: #e8c754;
+  --ll-focus: #96b8ff;
+  --ll-link-hover: #b8d0ff;
+  --ll-check-ink: #82d99a;
+  --ll-check-no: #f08273;
+  --ll-tomato: #f07b70;
+  --ll-tangerine: #f5b05d;
+  --ll-lemon: #f5dc6e;
+  --ll-grass: #7ed17c;
+  --ll-teal: #62ccc0;
+  --ll-sky: #7cc0f0;
+  --ll-grape: #b39be8;
+  --ll-bubblegum: #f5a6c7;
+  --ll-tape: rgb(255 250 235 / 0.14);
+  --ll-tape-edge: rgb(255 250 235 / 0.22);
+  --ll-wet-ink-from: #f1ede4;
 
   --status-done: oklch(0.27 0.055 155);
   --status-done-fg: oklch(0.84 0.11 155);

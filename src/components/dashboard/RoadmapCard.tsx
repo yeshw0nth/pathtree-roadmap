@@ -6,12 +6,10 @@ import { useRouter } from "next/navigation";
 import { Calendar, Globe, Loader2, Trash2, Users } from "lucide-react";
 import { softDeleteRoadmapAction } from "@/lib/actions/roadmaps";
 import type { DashboardRoadmapItem } from "@/lib/dal/roadmaps";
-import {
-  TIMEFRAME_LABELS,
-  formatTargetDateCountdown,
-} from "@/lib/roadmap-utils";
+import { TIMEFRAME_LABELS, formatTargetDateCountdown } from "@/lib/roadmap-utils";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Stamp } from "@/components/ui/stamp";
 import {
   Card,
   CardContent,
@@ -34,6 +32,7 @@ export function RoadmapCard({ roadmap, todayIso }: RoadmapCardProps) {
 
   const countdown = formatTargetDateCountdown(roadmap.target_date, todayIso);
   const { done, counted, percent } = roadmap.progress;
+  const isComplete = counted > 0 && percent === 100;
 
   function handleDelete() {
     setErrorMessage(null);
@@ -49,7 +48,13 @@ export function RoadmapCard({ roadmap, todayIso }: RoadmapCardProps) {
   }
 
   return (
-    <Card className="group flex h-full flex-col transition-colors hover:ring-foreground/25">
+    <Card className="group relative flex h-full flex-col border border-sketch-ink/25 bg-card sketch-shadow-sm transition-all hover:border-sketch-ink/45">
+      {isComplete && (
+        <div className="pointer-events-none absolute -top-3 right-3 z-10 rotate-6">
+          <Stamp name="stamp-approved" text="DONE 100%" w={84} seed={`done-${roadmap.id}`} />
+        </div>
+      )}
+
       <CardHeader className="gap-2">
         <div className="flex flex-wrap items-center justify-between gap-1.5">
           <div className="flex flex-wrap items-center gap-1.5">
@@ -88,7 +93,7 @@ export function RoadmapCard({ roadmap, todayIso }: RoadmapCardProps) {
           href={`/roadmaps/${roadmap.id}`}
           className="rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
-          <CardTitle className="line-clamp-2 transition-colors group-hover:text-primary">
+          <CardTitle className="line-clamp-2 font-hand text-xl font-bold transition-colors group-hover:text-primary">
             {roadmap.title}
           </CardTitle>
         </Link>
@@ -102,13 +107,7 @@ export function RoadmapCard({ roadmap, todayIso }: RoadmapCardProps) {
 
       <CardContent className="flex flex-1 flex-col justify-end gap-3">
         {countdown && (
-          <div
-            className={`inline-flex items-center gap-1.5 text-xs ${
-              countdown.isOverdue
-                ? "text-destructive"
-                : "text-muted-foreground"
-            }`}
-          >
+          <div className={`inline-flex items-center gap-1.5 text-xs ${countdown.isOverdue ? "text-destructive" : "text-muted-foreground"}`}>
             <Calendar className="size-3.5 shrink-0" />
             <span>{countdown.label}</span>
           </div>
@@ -116,13 +115,11 @@ export function RoadmapCard({ roadmap, todayIso }: RoadmapCardProps) {
 
         <div className="flex flex-col gap-1.5">
           <div className="flex items-center justify-between text-xs tabular-nums text-muted-foreground">
-            <span>
-              {done} / {counted} Done
-            </span>
+            <span>{done} / {counted} Done</span>
             <span className="font-medium text-foreground">{percent}%</span>
           </div>
           <div
-            className="h-1.5 w-full overflow-hidden rounded-full bg-muted"
+            className="h-2 w-full overflow-hidden rounded-full border border-sketch-ink/15 bg-muted"
             role="progressbar"
             aria-valuenow={percent}
             aria-valuemin={0}
@@ -130,16 +127,14 @@ export function RoadmapCard({ roadmap, todayIso }: RoadmapCardProps) {
             aria-label={`${roadmap.title} progress`}
           >
             <div
-              className="h-full rounded-full bg-primary transition-all duration-200"
+              className={`h-full rounded-full transition-all duration-200 ${isComplete ? "bg-status-done-border" : "bg-primary"}`}
               style={{ width: `${percent}%` }}
             />
           </div>
         </div>
 
         {errorMessage && (
-          <p role="alert" className="text-xs text-destructive">
-            {errorMessage}
-          </p>
+          <p role="alert" className="text-xs text-destructive">{errorMessage}</p>
         )}
       </CardContent>
 
@@ -147,22 +142,10 @@ export function RoadmapCard({ roadmap, todayIso }: RoadmapCardProps) {
         <CardFooter className="justify-between gap-2">
           <span className="text-xs text-muted-foreground">Delete map?</span>
           <div className="flex items-center gap-2">
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              disabled={isDeleting}
-              onClick={() => setConfirmingDelete(false)}
-            >
+            <Button type="button" variant="ghost" size="sm" disabled={isDeleting} onClick={() => setConfirmingDelete(false)}>
               Cancel
             </Button>
-            <Button
-              type="button"
-              variant="destructive"
-              size="sm"
-              disabled={isDeleting}
-              onClick={handleDelete}
-            >
+            <Button type="button" variant="destructive" size="sm" disabled={isDeleting} onClick={handleDelete}>
               {isDeleting && <Loader2 className="size-3.5 animate-spin" />}
               Delete
             </Button>
@@ -172,7 +155,7 @@ export function RoadmapCard({ roadmap, todayIso }: RoadmapCardProps) {
         <CardFooter className="justify-between">
           <Link
             href={`/roadmaps/${roadmap.id}`}
-            className="inline-flex min-h-11 w-full items-center justify-center rounded-lg border border-border bg-background px-3 text-xs font-medium text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-9"
+            className="inline-flex min-h-11 w-full items-center justify-center rounded-lg border border-sketch-ink/25 bg-background px-3 text-xs font-medium text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-9"
           >
             Open Roadmap
           </Link>

@@ -16,8 +16,21 @@ export const CANVAS_NODE_COLORS = [
 ] as const;
 export type CanvasNodeColor = (typeof CANVAS_NODE_COLORS)[number];
 
+export const CANVAS_NODE_KINDS = [
+  "milestone",
+  "branch",
+  "stickyNote",
+  "sketchCard",
+  "sticker",
+] as const;
+export type CanvasNodeKind = (typeof CANVAS_NODE_KINDS)[number];
+
 export const CANVAS_HANDLE_IDS = ["top", "right", "bottom", "left"] as const;
 export type CanvasHandleId = (typeof CANVAS_HANDLE_IDS)[number];
+
+export const MAX_SKETCH_STROKES = 60;
+export const MAX_SKETCH_POINTS_PER_STROKE = 200;
+export const MAX_SKETCH_SERIALIZED_BYTES = 32_768;
 
 const canvasIsoDateSchema = z
   .union([z.string(), z.null(), z.undefined()])
@@ -66,6 +79,45 @@ export const canvasLinkSchema = z.object({
 });
 export type CanvasLink = z.infer<typeof canvasLinkSchema>;
 
+export const canvasSketchPointSchema = z.tuple([
+  z.number().finite().min(-1000).max(2000),
+  z.number().finite().min(-1000).max(2000),
+]);
+
+export const canvasSketchStrokeSchema = z.object({
+  color: z.string().trim().min(1).max(32).default("var(--ll-ink)"),
+  width: z.number().finite().min(0.5).max(24).default(2.5),
+  points: z
+    .array(canvasSketchPointSchema)
+    .min(1)
+    .max(MAX_SKETCH_POINTS_PER_STROKE),
+});
+export type CanvasSketchStroke = z.infer<typeof canvasSketchStrokeSchema>;
+
+export const canvasSketchDataSchema = z
+  .object({
+    viewWidth: z.number().finite().min(100).max(1000).default(260),
+    viewHeight: z.number().finite().min(80).max(800).default(160),
+    strokes: z.array(canvasSketchStrokeSchema).max(MAX_SKETCH_STROKES).default([]),
+  })
+  .superRefine((value, ctx) => {
+    const serializedLen = JSON.stringify(value).length;
+    if (serializedLen > MAX_SKETCH_SERIALIZED_BYTES) {
+      ctx.addIssue({
+        code: "custom",
+        message: "Sketch card data exceeds the maximum allowed size.",
+      });
+    }
+  });
+export type CanvasSketchData = z.infer<typeof canvasSketchDataSchema>;
+
+const safeArtKeySchema = z
+  .string()
+  .trim()
+  .min(1)
+  .max(80)
+  .regex(/^[a-z0-9-]+$/i, { error: "Invalid art key." });
+
 export const canvasNodeDataSchema = z.object({
   title: z
     .string()
@@ -83,6 +135,14 @@ export const canvasNodeDataSchema = z.object({
   tasks: z.array(canvasTaskSchema).max(100).default([]),
   links: z.array(canvasLinkSchema).max(50).default([]),
   isMilestone: z.boolean().optional(),
+  // v3 Looseleaf Paper Studio backwards-compatible extensions
+  kind: z.enum(CANVAS_NODE_KINDS).optional(),
+  rotationDeg: z.number().finite().min(-45).max(45).default(0),
+  isPinnedStraight: z.boolean().default(false),
+  stickerKey: safeArtKeySchema.optional(),
+  stampKey: safeArtKeySchema.optional(),
+  stickerScale: z.number().finite().min(0.4).max(3).default(1),
+  sketch: canvasSketchDataSchema.optional(),
 });
 export type CanvasNodeData = z.infer<typeof canvasNodeDataSchema>;
 
@@ -119,10 +179,24 @@ export const canvasViewportSchema = z.object({
   zoom: z.number().finite().min(0.1).max(4),
 });
 
+export const canvasPositionMapSchema = z.record(
+  z.string().trim().min(1).max(100),
+  z.object({
+    x: z.number().finite(),
+    y: z.number().finite(),
+  }),
+);
+
+export const canvasMetaSchema = z.object({
+  preTidyPositions: canvasPositionMapSchema.nullable().default(null),
+});
+export type CanvasMeta = z.infer<typeof canvasMetaSchema>;
+
 export const canvasDataSchema = z.object({
   nodes: z.array(canvasNodeSchema).max(300).default([]),
   edges: z.array(canvasEdgeSchema).max(600).default([]),
   viewport: canvasViewportSchema.optional(),
+  meta: canvasMetaSchema.default({ preTidyPositions: null }),
 });
 export type CanvasData = z.infer<typeof canvasDataSchema>;
 
@@ -138,7 +212,11 @@ export const saveRoadmapCanvasSchema = z.object({
     .transform((v) => v ?? null),
 });
 
-export const EMPTY_CANVAS_DATA: CanvasData = { nodes: [], edges: [] };
+export const EMPTY_CANVAS_DATA: CanvasData = {
+  nodes: [],
+  edges: [],
+  meta: { preTidyPositions: null },
+};
 
 /**
  * Safely parses unknown JSONB from Postgres into a clean typed CanvasData object.
