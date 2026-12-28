@@ -220,7 +220,8 @@ export function compilePathtreeToCanvas(doc: PathtreeExchangeDoc): CompilePathtr
     );
   });
 
-  // Place stickies/stickers/sketchCards near their `near`/`parent` anchor node
+  // Place stickies/stickers/sketchCards squarely beside their `near`/`parent` node
+  // (picking the less crowded horizontal side relative to branches)
   const nearOffsets = new Map<string, number>();
   for (const art of artifacts) {
     if (art.input.position) {
@@ -233,9 +234,14 @@ export function compilePathtreeToCanvas(doc: PathtreeExchangeDoc): CompilePathtr
       const n = nearOffsets.get(anchorId) ?? 0;
       nearOffsets.set(anchorId, n + 1);
       const isSticker = art.input.kind === "sticker";
+      const leftCount = (leftByParent.get(anchorId) ?? []).length;
+      const rightCount = (rightByParent.get(anchorId) ?? []).length;
+      const placeLeft = leftCount < rightCount;
+      const stackY = (placeLeft ? leftCount : rightCount) * 124;
+      const sideX = placeLeft ? -BRANCH_OFFSET_X : BRANCH_OFFSET_X;
       computedPositions.set(art.id, {
-        x: anchorPos.x + (isSticker ? -130 : 285) + (n % 2) * 32,
-        y: anchorPos.y + (isSticker ? -40 : 120) + Math.floor(n / 2) * 155,
+        x: anchorPos.x + (isSticker ? (placeLeft ? -135 : 275) : sideX) + (n % 2) * 24,
+        y: anchorPos.y + (isSticker ? -24 : stackY) + Math.floor(n / 2) * 155,
       });
     } else {
       computedPositions.set(art.id, {
@@ -353,14 +359,33 @@ export function compilePathtreeToCanvas(doc: PathtreeExchangeDoc): CompilePathtr
     });
   };
 
-  // 1. Explicit edges[]
+  // 1. Explicit edges[] — route non-adjacent spine cross-edges down an outer side channel
+  const milestoneIdx = new Map(milestones.map((m, idx) => [m.id, idx]));
   for (const edge of doc.edges) {
+    let sh = edge.sourceHandle;
+    let th = edge.targetHandle;
+    const sIdx = milestoneIdx.get(edge.from);
+    const tIdx = milestoneIdx.get(edge.to);
+    if (!sh && !th && sIdx !== undefined && tIdx !== undefined && Math.abs(tIdx - sIdx) > 1) {
+      const lo = Math.min(sIdx, tIdx);
+      const hi = Math.max(sIdx, tIdx);
+      let leftBusy = 0;
+      let rightBusy = 0;
+      for (let i = lo; i <= hi; i += 1) {
+        const mId = milestones[i].id;
+        leftBusy += (leftByParent.get(mId) ?? []).length;
+        rightBusy += (rightByParent.get(mId) ?? []).length;
+      }
+      const side: CanvasHandleId = leftBusy <= rightBusy ? "left" : "right";
+      sh = side;
+      th = side;
+    }
     addEdgeIfValid(edge.from, edge.to, {
       id: edge.id,
       style: edge.style,
       label: edge.label,
-      sourceHandle: edge.sourceHandle,
-      targetHandle: edge.targetHandle,
+      sourceHandle: sh,
+      targetHandle: th,
     });
   }
 

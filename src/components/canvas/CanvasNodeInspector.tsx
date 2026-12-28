@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Trash2 } from "lucide-react";
+import { buildSyncedChecklistPatch } from "@/lib/checklist-sync";
 import type { CanvasNode, CanvasNodeData } from "@/lib/schemas/canvas";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
@@ -67,7 +68,7 @@ export function CanvasNodeInspector({
               <CanvasInspectorTasks
                 tasks={node.data.tasks}
                 canEdit={canEdit}
-                onChange={(tasks) => onUpdateNode(node.id, { tasks })}
+                onChange={(tasks) => onUpdateNode(node.id, buildSyncedChecklistPatch(node.data, tasks))}
               />
               <Separator />
               <CanvasInspectorLinks

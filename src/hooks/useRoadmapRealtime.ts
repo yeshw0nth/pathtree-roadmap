@@ -194,13 +194,7 @@ export function useRoadmapRealtime(opts: UseRoadmapRealtimeOptions) {
       mounted = false;
       document.removeEventListener("visibilitychange", onVisibility);
       window.clearInterval(pruneTimer);
-      try {
-        if (supabase && channel) {
-          void supabase.removeChannel(channel);
-        }
-      } catch {
-        // Ignore cleanup errors on already-closed sockets.
-      }
+      try { if (supabase && channel) void supabase.removeChannel(channel); } catch { /* socket already closed */ }
       channelRef.current = null;
     };
   }, [roadmapId, isPublicView, isAuthenticated, currentUserId, selfName, fetchAndMerge]);

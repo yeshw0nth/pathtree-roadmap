@@ -449,6 +449,15 @@ Let me know if you want extra practice tasks!`;
     const evidenceEdge = canvas.edges.find((e) => e.source === "interviews" && e.target === "decide");
     expect(evidenceEdge?.data?.style).toBe("dotted");
     expect(evidenceEdge?.data?.label).toBe("evidence");
+    // Non-adjacent spine cross-edge must route on an outer side channel, never down the center spine
+    expect(evidenceEdge?.sourceHandle).toBe(evidenceEdge?.targetHandle);
+    expect(["left", "right"]).toContain(evidenceEdge?.sourceHandle);
+
+    // Sticky near `setup` sits at setup's row Y (on the less crowded right side), not shifted down to node #2
+    const setupNode = canvas.nodes.find((n) => n.id === "setup")!;
+    const st1Node = canvas.nodes.find((n) => n.id === "st1")!;
+    expect(st1Node.position.y).toBe(setupNode.position.y);
+    expect(st1Node.position.x).toBeGreaterThan(setupNode.position.x);
   });
 
   it("also accepts format 'pathtree' with version '1.0'", () => {

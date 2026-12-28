@@ -70,8 +70,8 @@ export function CanvasToolbar({
   const isComplete = progress.counted > 0 && progress.percent === 100;
 
   return (
-    <div className="pointer-events-none absolute top-3 right-3 left-3 z-20 flex flex-col items-center gap-2">
-      <div className="pointer-events-auto flex max-w-full flex-wrap items-center justify-center gap-1 rounded-2xl border border-border bg-card/95 px-2 py-1.5 backdrop-blur-xs sketch-shadow-sm">
+    <div className="relative z-20 flex shrink-0 flex-col items-center gap-2 bg-canvas-bg px-3 pt-2.5 pb-1">
+      <div className="flex max-w-full flex-wrap items-center justify-center gap-1 rounded-2xl border border-border bg-card/95 px-2 py-1.5 backdrop-blur-xs sketch-shadow-sm">
         {backHref && (
           <Link
             href={backHref}
@@ -82,7 +82,7 @@ export function CanvasToolbar({
           </Link>
         )}
 
-        <div className="flex max-w-40 min-w-0 items-center gap-2 px-1 sm:max-w-56">
+        <div className="flex max-w-48 min-w-0 items-center gap-2 px-1 sm:max-w-64 lg:max-w-76 xl:max-w-96">
           <span className="truncate font-hand text-sm font-bold text-foreground sm:text-base">{title}</span>
           <span className={`hidden shrink-0 rounded-full border px-2 py-0.5 font-sans text-[11px] font-medium tabular-nums sm:inline-flex ${isComplete ? "border-status-done-border bg-status-done text-status-done-fg" : "border-border bg-muted text-muted-foreground"}`}>
             {progress.done}/{progress.counted} · {progress.percent}%

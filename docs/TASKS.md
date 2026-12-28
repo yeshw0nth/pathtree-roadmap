@@ -3,13 +3,13 @@
 > Execute **ONE task at a time** in phase order. Before marking `[x]`, pass Gate 6 (`npm run verify` + 375px/1440px check for UI phases) and update the Session Handoff Log.
 
 ## Session Handoff Log (Read First in Fresh Chats)
-- **Current Feature:** PathTree v4 — Universal AI Import/Export (`pathtree/v1`) + Live Shared Map Sync (`feat/sync-and-ai-exchange`)
-- **Last Completed Task:** v4 Phases 1–3 complete (`pathtree/v1` AI exchange standard + pure engine + Radix-free AI Studio & Exchange modal + Supabase Realtime Broadcast/Presence live sync + flow-space teammate cursors + `canvas-sync.test.ts`; pushed to `feat/sync-and-ai-exchange`)
+- **Current Feature:** PathTree v4.1 — Inline Node Sub-Tasks, Bi-Directional Status Sync & Audit Fixes (`feat/inline-tasks-audit-fixes`, branched from `ab376aa`)
+- **Last Completed Task:** Inline expandable checklists on colored roadmap cards + List View (`InlineNodeChecklist.tsx`), single-source-of-truth bi-directional checklist↔status sync (`src/lib/checklist-sync.ts` + 5 unit tests), outer-channel cross-edge routing (`compile-pathtree.ts`, `SketchEdge.tsx`, `autoTidyCanvasLayout`), flex toolbar layout (zero top-node clipping), `PresenceBar` outside-click/`Escape` dismiss, sticky note `near` row alignment + read-only footer cleanup, subtle resting handle dots, and wider desktop title pill (`npm run verify` PASSED: 0 errors, 82/82 tests, 10/10 routes built)
 - **Active Migrations Applied:**
   - `20261221102613_init_pathtree_schema.sql`
   - `20261222063930_fix_rls_insert_returning.sql`
   - `20261222072545_add_canvas_data_jsonb.sql`
-- **Known Risks / Next Up:** Ready to open Pull Request (`feat/sync-and-ai-exchange` → `main`), watch CI turn green, and run the 2-minute multi-window live sync + cursor + AI import test checklist on Vercel preview. Note: 8 benign upstream ESLint warnings remain inside vendored `src/lib/ink/*` and `src/hooks/use-mark-ink.tsx` (0 errors, 0 new warnings).
+- **Known Risks / Next Up:** Note: `ab376aa` (`fix/roadmap-crash-share-url-import`) is NOT yet merged into `origin/main` (`fb51f1d`). Open PR `feat/inline-tasks-audit-fixes` → `main` to bring in v4 + env/URL fixes + inline checklists together. 8 benign upstream ESLint warnings remain inside vendored `src/lib/ink/*` and `src/hooks/use-mark-ink.tsx` (0 errors, 0 new warnings).
 
 ---
 

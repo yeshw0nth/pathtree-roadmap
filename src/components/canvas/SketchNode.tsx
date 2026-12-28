@@ -13,10 +13,15 @@ export interface SketchNodeExtra extends CanvasNodeData {
   canEdit?: boolean;
   todayIso?: string;
   dimmed?: boolean;
+  expanded?: boolean;
   autoFocusTitle?: boolean;
   onClearAutoFocus?: () => void;
+  onToggleExpand?: (nodeId: string) => void;
   onSprout?: (sourceNodeId: string, direction: CanvasHandleId) => void;
   onToggleDone?: (nodeId: string) => void;
+  onToggleTask?: (nodeId: string, taskId: string) => void;
+  onAddTask?: (nodeId: string, title: string) => void;
+  onDeleteTask?: (nodeId: string, taskId: string) => void;
   onCommitTitle?: (nodeId: string, nextTitle: string) => void;
   onUpdateData?: (nodeId: string, patch: Partial<CanvasNodeData>) => void;
   onDeleteNode?: (nodeId: string) => void;

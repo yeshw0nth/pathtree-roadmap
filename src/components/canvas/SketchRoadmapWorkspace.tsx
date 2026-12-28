@@ -109,7 +109,7 @@ function WorkspaceInner({
   };
 
   return (
-    <div className="relative h-[calc(100vh-3.5rem)] min-h-[520px] w-full overflow-hidden">
+    <div className="relative flex h-[calc(100vh-3.5rem)] min-h-[520px] w-full flex-col overflow-hidden bg-canvas-bg">
       <CanvasToolbar
         title={data.roadmap.title} canvas={canvas} progress={progress} viewMode={viewMode}
         saveStatus={saveStatus} canEdit={canEdit} canShare={canShare}
@@ -135,6 +135,7 @@ function WorkspaceInner({
         </div>
       )}
 
+      <div className="relative min-h-0 flex-1">
       {viewMode === "canvas" ? (
         <SketchCanvasFlow
           canvas={canvas} todayIso={todayIso} canEdit={canEdit}
@@ -144,6 +145,7 @@ function WorkspaceInner({
           onFinishEdgeLabelEdit={() => setEditingEdgeId(null)}
           onCommitCanvas={history.commitCanvas} onTransientNodes={history.setTransientNodes}
           onSprout={history.sproutNode} onToggleDone={history.toggleNodeDone}
+          onToggleTask={history.toggleTask} onAddTask={history.addTask} onDeleteTask={history.deleteTask}
           onCommitTitle={(nodeId, title) => history.updateNode(nodeId, { title })}
           onUpdateNodeData={history.updateNode}
           onDeleteNode={(id) => {
@@ -163,7 +165,8 @@ function WorkspaceInner({
         <CanvasListView
           nodes={canvas.nodes} todayIso={todayIso} canEdit={canEdit}
           onSelectNode={(id) => setInspectorNodeId(id)}
-          onToggleDone={history.toggleNodeDone} onAddNode={history.addNode}
+          onToggleDone={history.toggleNodeDone} onToggleTask={history.toggleTask}
+          onAddTask={history.addTask} onDeleteTask={history.deleteTask} onAddNode={history.addNode}
         />
       )}
 
@@ -182,6 +185,7 @@ function WorkspaceInner({
       {viewMode === "canvas" && (
         <DueSoonStrip nodes={canvas.nodes} todayIso={todayIso} onFocusNode={focusAndZoom} />
       )}
+      </div>
 
       <WorkspaceOverlays
         data={data} appUrl={appUrl} canEdit={canEdit} canShare={canShare}
@@ -189,7 +193,7 @@ function WorkspaceInner({
         menuCallbacks={{
           canEdit, hasPreTidySnapshot: history.hasPreTidySnapshot,
           onOpenDetails: (id) => setInspectorNodeId(id), onSprout: history.sproutNode,
-          onSetStatus: (id, status) => history.updateNode(id, { status }),
+          onSetStatus: history.setNodeStatus,
           onSetPriority: (id, priority) => history.updateNode(id, { priority }),
           onSetColor: (id, color) => history.updateNode(id, { color }),
           onOpenStampPicker: (id) => setPicker({ open: true, mode: "stamp", targetNodeId: id }),

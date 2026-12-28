@@ -4,6 +4,7 @@ import { memo, useEffect, useRef, useState } from "react";
 import {
   BaseEdge,
   EdgeLabelRenderer,
+  Position,
   getSmoothStepPath,
   type Edge,
   type EdgeProps,
@@ -53,15 +54,44 @@ function SketchEdgeComponent({
     }
   }, [isEditing]);
 
-  const [edgePath, labelX, labelY] = getSmoothStepPath({
-    sourceX,
-    sourceY,
-    targetX,
-    targetY,
-    sourcePosition,
-    targetPosition,
-    borderRadius: 18,
-  });
+  const isSameSideChannel =
+    (sourcePosition === Position.Left && targetPosition === Position.Left) ||
+    (sourcePosition === Position.Right && targetPosition === Position.Right);
+
+  let edgePath: string;
+  let labelX: number;
+  let labelY: number;
+
+  if (isSameSideChannel) {
+    // Route cross-edges down an outer side channel so they never slice behind intermediate cards.
+    const dir = sourcePosition === Position.Left ? -1 : 1;
+    const outerX =
+      dir < 0
+        ? Math.min(sourceX, targetX) - 110
+        : Math.max(sourceX, targetX) + 110;
+    const r = 18;
+    const vDir = targetY >= sourceY ? 1 : -1;
+    edgePath = [
+      `M ${sourceX} ${sourceY}`,
+      `L ${outerX - dir * r} ${sourceY}`,
+      `Q ${outerX} ${sourceY} ${outerX} ${sourceY + vDir * r}`,
+      `L ${outerX} ${targetY - vDir * r}`,
+      `Q ${outerX} ${targetY} ${outerX - dir * r} ${targetY}`,
+      `L ${targetX} ${targetY}`,
+    ].join(" ");
+    labelX = outerX;
+    labelY = (sourceY + targetY) / 2;
+  } else {
+    [edgePath, labelX, labelY] = getSmoothStepPath({
+      sourceX,
+      sourceY,
+      targetX,
+      targetY,
+      sourcePosition,
+      targetPosition,
+      borderRadius: 18,
+    });
+  }
 
   useEffect(() => {
     const group = groupRef.current;

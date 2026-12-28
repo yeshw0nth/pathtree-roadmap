@@ -480,12 +480,27 @@ export function autoTidyCanvasLayout(canvas: CanvasData): CanvasData {
     });
   });
 
+  const spineOrder = new Map(roots.map((r, i) => [r.id, i]));
+  const updatedEdges = canvas.edges.map((edge) => {
+    const sIdx = spineOrder.get(edge.source);
+    const tIdx = spineOrder.get(edge.target);
+    if (sIdx !== undefined && tIdx !== undefined && Math.abs(tIdx - sIdx) > 1) {
+      const side: CanvasHandleId =
+        edge.sourceHandle === "left" || edge.sourceHandle === "right"
+          ? edge.sourceHandle
+          : "left";
+      return { ...edge, sourceHandle: side, targetHandle: side };
+    }
+    return edge;
+  });
+
   return {
     ...canvas,
     nodes: canvas.nodes.map((node) => ({
       ...node,
       position: placed.get(node.id) ?? node.position,
     })),
+    edges: updatedEdges,
   };
 }
 
