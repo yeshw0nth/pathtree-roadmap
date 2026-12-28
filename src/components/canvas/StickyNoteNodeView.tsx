@@ -165,9 +165,11 @@ export function StickyNoteNodeView({ id, data, selected }: StickyNoteNodeViewPro
         </div>
       )}
 
-      <span className="mt-2 self-end font-type text-[9px] tracking-wider uppercase opacity-50">
-        {data.canEdit ? "Double-click to edit" : "Note"}
-      </span>
+      {data.canEdit && (
+        <span className="mt-2 self-end font-type text-[9px] tracking-wider uppercase opacity-50">
+          Double-click to edit
+        </span>
+      )}
     </div>
   );
 }

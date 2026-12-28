@@ -1,6 +1,7 @@
 "use client";
 
 import { CANVAS_COLOR_META } from "@/lib/canvas-utils";
+import { applyManualNodeStatusWithChecklist } from "@/lib/checklist-sync";
 import {
   NODE_PRIORITIES,
   NODE_STATUSES,
@@ -56,7 +57,7 @@ export function CanvasInspectorMeta({
               disabled={!canEdit}
               size="sm"
               variant={node.data.status === status ? "default" : "outline"}
-              onClick={() => onUpdateNode(node.id, { status: status as NodeStatus })}
+              onClick={() => onUpdateNode(node.id, applyManualNodeStatusWithChecklist(node.data, status as NodeStatus))}
               className="min-h-9 text-xs"
             >
               {STATUS_LABELS[status]}

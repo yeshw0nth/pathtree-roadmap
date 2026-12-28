@@ -40,7 +40,7 @@ function isPlaceholderValue(value: string | undefined): boolean {
   );
 }
 
-function shouldSkipStrictValidation(source: NodeJS.ProcessEnv): boolean {
+function shouldSkipStrictValidation(source: Record<string, string | undefined>): boolean {
   if (source.SKIP_ENV_VALIDATION === "true") return true;
   return (
     isPlaceholderValue(source.NEXT_PUBLIC_SUPABASE_URL) &&
@@ -60,17 +60,27 @@ function normalizeOptional(value: string | undefined): string | undefined {
 }
 
 export function validatePublicEnv(
-  source: NodeJS.ProcessEnv = process.env,
+  source?: Record<string, string | undefined>,
 ): PublicEnv | null {
-  if (shouldSkipStrictValidation(source)) {
+  // Next.js / Turbopack ONLY inlines literal static `process.env.NEXT_PUBLIC_*`
+  // reads into client bundles — never dynamic `source[key]` lookups.
+  const resolved: Record<string, string | undefined> = source ?? {
+    NEXT_PUBLIC_SUPABASE_URL: process.env.NEXT_PUBLIC_SUPABASE_URL,
+    NEXT_PUBLIC_SUPABASE_ANON_KEY: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
+    NEXT_PUBLIC_APP_URL: process.env.NEXT_PUBLIC_APP_URL,
+    NEXT_PUBLIC_SENTRY_DSN: process.env.NEXT_PUBLIC_SENTRY_DSN,
+    SKIP_ENV_VALIDATION: process.env.SKIP_ENV_VALIDATION,
+  };
+
+  if (shouldSkipStrictValidation(resolved)) {
     return null;
   }
 
   const parsed = publicEnvSchema.safeParse({
-    NEXT_PUBLIC_SUPABASE_URL: source.NEXT_PUBLIC_SUPABASE_URL,
-    NEXT_PUBLIC_SUPABASE_ANON_KEY: source.NEXT_PUBLIC_SUPABASE_ANON_KEY,
-    NEXT_PUBLIC_APP_URL: normalizeOptional(source.NEXT_PUBLIC_APP_URL),
-    NEXT_PUBLIC_SENTRY_DSN: normalizeOptional(source.NEXT_PUBLIC_SENTRY_DSN),
+    NEXT_PUBLIC_SUPABASE_URL: resolved.NEXT_PUBLIC_SUPABASE_URL,
+    NEXT_PUBLIC_SUPABASE_ANON_KEY: resolved.NEXT_PUBLIC_SUPABASE_ANON_KEY,
+    NEXT_PUBLIC_APP_URL: normalizeOptional(resolved.NEXT_PUBLIC_APP_URL),
+    NEXT_PUBLIC_SENTRY_DSN: normalizeOptional(resolved.NEXT_PUBLIC_SENTRY_DSN),
   });
 
   if (!parsed.success) {

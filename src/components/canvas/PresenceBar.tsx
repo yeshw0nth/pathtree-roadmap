@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Check, MousePointer2, RefreshCw } from "lucide-react";
 import { getCursorColorToken, getInitials } from "@/lib/canvas-sync";
 import type { PresenceMember } from "@/hooks/useRoadmapRealtime";
@@ -29,13 +29,32 @@ export function PresenceBar({
   onDismissPending,
 }: PresenceBarProps) {
   const [popoverOpen, setPopoverOpen] = useState(false);
+  const containerRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!popoverOpen) return;
+    function onPointerDown(e: MouseEvent) {
+      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
+        setPopoverOpen(false);
+      }
+    }
+    function onKeyDown(e: KeyboardEvent) {
+      if (e.key === "Escape") setPopoverOpen(false);
+    }
+    window.addEventListener("mousedown", onPointerDown);
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      window.removeEventListener("mousedown", onPointerDown);
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, [popoverOpen]);
 
   if (!showPresenceControls && !syncNotice && !pendingRemote) return null;
 
   return (
-    <div className="pointer-events-none absolute bottom-3 left-1/2 z-20 flex -translate-x-1/2 flex-col items-center gap-1.5">
+    <div ref={containerRef} className="pointer-events-none absolute bottom-3 left-1/2 z-20 flex -translate-x-1/2 flex-col items-center gap-1.5">
       {popoverOpen && members.length > 0 && (
-        <div className="pointer-events-auto flex min-w-44 flex-col gap-1 rounded-xl border border-sketch-ink/30 bg-card/95 p-2 text-xs backdrop-blur-xs sketch-wobble sketch-shadow">
+        <div className="pointer-events-auto flex w-52 max-w-[calc(100vw-2rem)] flex-col gap-1 rounded-xl border border-sketch-ink/30 bg-card/95 p-2 text-xs backdrop-blur-xs sketch-wobble sketch-shadow">
           <p className="font-hand text-xs font-bold text-muted-foreground">Active Now</p>
           {members.map((m) => {
             const color = getCursorColorToken(m.colorSlot);

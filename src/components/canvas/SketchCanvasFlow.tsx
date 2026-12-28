@@ -7,7 +7,7 @@ import {
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 import { Plus } from "lucide-react";
-import { createCanvasId, getNodeKind, getOppositeHandle } from "@/lib/canvas-utils";
+import { createCanvasId, getNodeKind, getOppositeHandle, isRoadmapNode } from "@/lib/canvas-utils";
 import { getFocusedBranchIds } from "@/lib/canvas-actions-helper";
 import { useCanvasLongPress } from "@/hooks/useCanvasLongPress";
 import type { RemoteCursor } from "@/hooks/useRoadmapRealtime";
@@ -29,7 +29,11 @@ interface SketchCanvasFlowProps {
   onClearAutoFocus: () => void; onFinishEdgeLabelEdit: () => void;
   onCommitCanvas: (next: CanvasData) => void; onTransientNodes: (nextNodes: CanvasNode[]) => void;
   onSprout: (sourceNodeId: string, direction: CanvasHandleId) => void;
-  onToggleDone: (nodeId: string) => void; onCommitTitle: (nodeId: string, nextTitle: string) => void;
+  onToggleDone: (nodeId: string) => void;
+  onToggleTask: (nodeId: string, taskId: string) => void;
+  onAddTask: (nodeId: string, title: string) => void;
+  onDeleteTask: (nodeId: string, taskId: string) => void;
+  onCommitTitle: (nodeId: string, nextTitle: string) => void;
   onUpdateNodeData: (nodeId: string, patch: Partial<CanvasNodeData>) => void;
   onDeleteNode: (nodeId: string) => void; onOpenDetails: (nodeId: string) => void;
   onFocusBranch: (nodeId: string) => void; onOpenStampPicker: (nodeId: string) => void;
@@ -66,6 +70,16 @@ export function SketchCanvasFlow(p: SketchCanvasFlowProps) {
   const hasFittedRef = useRef(false);
   // @xyflow/react v13 hides nodes (`visibility: hidden`) until `measured` exists.
   const [measuredById, setMeasuredById] = useState<Record<string, { width?: number; height?: number }>>({});
+  const [expandedIds, setExpandedIds] = useState<Set<string>>(() => new Set());
+
+  const toggleExpand = useCallback((nodeId: string) => {
+    setExpandedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(nodeId)) next.delete(nodeId);
+      else next.add(nodeId);
+      return next;
+    });
+  }, []);
 
   useEffect(() => {
     if (!hasFittedRef.current && nodesInitialized && p.canvas.nodes.length > 0) {
@@ -83,23 +97,21 @@ export function SketchCanvasFlow(p: SketchCanvasFlowProps) {
     const node = p.canvas.nodes.find((n) => n.id === nodeId);
     if (node) p.onOpenMenu({ kind: menuKindForNode(node), node, clientX, clientY });
   }, [p]);
-
-  const flowNodes: SketchFlowNode[] = useMemo(() =>
-    p.canvas.nodes.map((node) => ({
-      id: node.id, type: "sketch", position: node.position,
-      measured: measuredById[node.id], selected: node.id === p.selectedNodeId,
-      data: {
-        ...node.data, canEdit: p.canEdit, todayIso: p.todayIso,
-        dimmed: focusedIds ? !focusedIds.has(node.id) : false,
-        autoFocusTitle: node.id === p.autoFocusNodeId,
-        onClearAutoFocus: p.onClearAutoFocus, onSprout: p.onSprout,
-        onToggleDone: p.onToggleDone, onCommitTitle: p.onCommitTitle,
-        onUpdateData: p.onUpdateNodeData, onDeleteNode: p.onDeleteNode,
-        onOpenMenu: openNodeMenuById, onOpenDetails: p.onOpenDetails,
-        onFocusBranch: p.onFocusBranch, onOpenStampPicker: p.onOpenStampPicker,
-        onPromoteSticky: p.onPromoteSticky,
-      },
-    })), [p, measuredById, focusedIds, openNodeMenuById]);
+  const flowNodes: SketchFlowNode[] = useMemo(() => p.canvas.nodes.map((node) => ({
+    id: node.id, type: "sketch", position: node.position,
+    measured: measuredById[node.id], selected: node.id === p.selectedNodeId,
+    zIndex: expandedIds.has(node.id) ? 40 : node.id === p.selectedNodeId ? 25 : 1,
+    data: {
+      ...node.data, canEdit: p.canEdit, todayIso: p.todayIso,
+      dimmed: focusedIds ? !focusedIds.has(node.id) : false,
+      expanded: expandedIds.has(node.id), autoFocusTitle: node.id === p.autoFocusNodeId,
+      onClearAutoFocus: p.onClearAutoFocus, onToggleExpand: toggleExpand, onSprout: p.onSprout,
+      onToggleDone: p.onToggleDone, onToggleTask: p.onToggleTask, onAddTask: p.onAddTask,
+      onDeleteTask: p.onDeleteTask, onCommitTitle: p.onCommitTitle, onUpdateData: p.onUpdateNodeData,
+      onDeleteNode: p.onDeleteNode, onOpenMenu: openNodeMenuById, onOpenDetails: p.onOpenDetails,
+      onFocusBranch: p.onFocusBranch, onOpenStampPicker: p.onOpenStampPicker, onPromoteSticky: p.onPromoteSticky,
+    },
+  })), [p, measuredById, focusedIds, expandedIds, toggleExpand, openNodeMenuById]);
 
   const flowEdges: SketchFlowEdge[] = useMemo(() =>
     p.canvas.edges.map((edge) => ({
@@ -187,7 +199,12 @@ export function SketchCanvasFlow(p: SketchCanvasFlowProps) {
       <ReactFlow
         nodes={flowNodes} edges={flowEdges} nodeTypes={NODE_TYPES} edgeTypes={EDGE_TYPES}
         onNodesChange={handleNodesChange} onEdgesChange={handleEdgesChange} onConnect={handleConnect}
-        onNodeClick={(_, node) => p.onSelectNode(node.id)} onPaneClick={() => p.onSelectNode(null)}
+        onNodeClick={(_, node) => {
+          p.onSelectNode(node.id);
+          const raw = p.canvas.nodes.find((n) => n.id === node.id);
+          if (raw && isRoadmapNode(raw) && raw.data.tasks.length > 0) toggleExpand(node.id);
+        }}
+        onPaneClick={() => p.onSelectNode(null)}
         onNodeContextMenu={(e, node) => { e.preventDefault(); openNodeMenuById(node.id, e.clientX, e.clientY); }}
         onEdgeContextMenu={(e, edge) => {
           e.preventDefault();
@@ -200,7 +217,7 @@ export function SketchCanvasFlow(p: SketchCanvasFlowProps) {
         }}
         nodesDraggable={p.canEdit} nodesConnectable={p.canEdit} zoomOnDoubleClick={false}
         deleteKeyCode={p.canEdit ? ["Backspace", "Delete"] : null}
-        fitView fitViewOptions={{ padding: 0.2, maxZoom: 1 }} minZoom={0.2} maxZoom={2}
+        fitView fitViewOptions={{ padding: 0.16, maxZoom: 1 }} minZoom={0.2} maxZoom={2}
         panOnDrag zoomOnPinch proOptions={{ hideAttribution: true }}
       >
         <Background variant={BackgroundVariant.Dots} color="var(--canvas-dot)" gap={24} size={1.6} />

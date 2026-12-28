@@ -7,6 +7,7 @@ import {
   generateInviteToken,
   generateShortSlug,
   getDatabaseErrorMessage,
+  getSafeAppUrl,
   normalizeAndValidateUrl,
 } from "./roadmap-utils";
 import { ROADMAP_TEMPLATES, getTemplateById } from "./roadmap-templates";
@@ -370,5 +371,52 @@ describe("Zod schemas", () => {
         password: "secretpassword",
       }).success,
     ).toBe(true);
+  });
+});
+
+describe("getSafeAppUrl", () => {
+  it("never returns localhost in production and resolves Vercel URLs cleanly", () => {
+    expect(
+      getSafeAppUrl("http://localhost:3000/", {
+        NODE_ENV: "production",
+        VERCEL_PROJECT_PRODUCTION_URL: "pathtree-roadmap.vercel.app/",
+      }),
+    ).toBe("https://pathtree-roadmap.vercel.app");
+
+    expect(
+      getSafeAppUrl(undefined, {
+        NODE_ENV: "production",
+        VERCEL_URL: "pathtree-preview-abc.vercel.app",
+      }),
+    ).toBe("https://pathtree-preview-abc.vercel.app");
+
+    expect(
+      getSafeAppUrl("http://localhost:3000", {
+        NODE_ENV: "production",
+      }),
+    ).toBe("");
+
+    expect(
+      getSafeAppUrl("https://custom.example.com///", {
+        NODE_ENV: "production",
+        VERCEL_PROJECT_PRODUCTION_URL: "pathtree-roadmap.vercel.app",
+      }),
+    ).toBe("https://custom.example.com");
+  });
+
+  it("rejects non-http(s) values and falls back to localhost in development", () => {
+    expect(
+      getSafeAppUrl("javascript:alert(1)", {
+        NODE_ENV: "production",
+        VERCEL_PROJECT_PRODUCTION_URL: "pathtree-roadmap.vercel.app",
+      }),
+    ).toBe("https://pathtree-roadmap.vercel.app");
+
+    expect(getSafeAppUrl(undefined, { NODE_ENV: "development" })).toBe(
+      "http://localhost:3000",
+    );
+    expect(
+      getSafeAppUrl("http://localhost:3000/", { NODE_ENV: "development" }),
+    ).toBe("http://localhost:3000");
   });
 });

@@ -9,8 +9,11 @@
   "properties": {
     "format": {
       "type": "string",
-      "const": "pathtree/v1",
+      "enum": ["pathtree/v1", "pathtree"],
       "default": "pathtree/v1"
+    },
+    "version": {
+      "type": ["string", "number"]
     },
     "title": {
       "type": "string",
@@ -146,7 +149,10 @@
         "color": { "type": "string", "enum": ["cream", "butter", "mint", "sky", "lavender", "rose"] },
         "dueDate": { "type": ["string", "null"], "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
         "notes": { "type": "string", "maxLength": 20000 },
+        "body": { "type": "string", "maxLength": 20000 },
+        "content": { "type": "string", "maxLength": 20000 },
         "tasks": { "type": "array", "maxItems": 100, "items": { "$ref": "#/$defs/task" } },
+        "checklist": { "type": "array", "maxItems": 100, "items": { "$ref": "#/$defs/task" } },
         "links": { "type": "array", "maxItems": 50, "items": { "$ref": "#/$defs/link" } },
         "stamp": { "type": "string", "maxLength": 80 },
         "sticker": { "type": "string", "maxLength": 80 },

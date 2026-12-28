@@ -3,7 +3,7 @@
 `pathtree/v1` is a compact, human- and LLM-friendly JSON format for importing, exporting, reviewing, and backing up PathTree roadmaps without fragile canvas coordinates.
 
 - **JSON Schema (Draft 2020-12):** `/schemas/pathtree-v1.schema.json` (`public/schemas/pathtree-v1.schema.json`)
-- **Format Identifier:** `"format": "pathtree/v1"`
+- **Format Identifier:** `"format": "pathtree/v1"` (also accepts `"format": "pathtree"` with optional `"version": "1.0"`)
 - **Size Caps:** max `250` nodes, max `400` edges per document
 
 ---
@@ -79,8 +79,8 @@
 - `priority`: `"core" | "alternative" | "anytime"` (aliases: `required`, `must`, `alt`, `optional`, `later`).
 - `color`: `"cream" | "butter" | "mint" | "sky" | "lavender" | "rose"` (aliases: `yellow`, `green`, `blue`, `purple`, `pink`).
 - `dueDate`: Optional `YYYY-MM-DD` date string.
-- `notes`: Optional Markdown notes string (max 20,000 chars).
-- `tasks`: Array of strings OR `{ text/title, done/isCompleted }` objects (max 100 items).
+- `notes`: Optional Markdown notes string (max 20,000 chars). Also accepts `text`, `body`, or `content` as aliases so sticky notes and AI drafts never import blank.
+- `tasks` (alias: `checklist`): Array of strings OR `{ text/title, done/isCompleted }` objects (max 100 items).
 - `links`: Array of `{ title, url }` objects (max 50 items). Missing schemes default to `https://`; unsafe schemes (`javascript:`, `data:`, `vbscript:`, `file:`) are strictly rejected.
 - `stamp`: Optional Looseleaf corner stamp key or semantic alias (`approved`, `draft`, `urgent`, `new`, `received`, `paid`, `void`, `member`). Unknown keys record a friendly warning and are safely skipped.
 - `sticker`: Optional Looseleaf sticker key for `kind: "sticker"` nodes (validated against the installed Looseleaf sticker catalog).

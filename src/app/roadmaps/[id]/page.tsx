@@ -2,7 +2,6 @@ import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { requireUser } from "@/lib/dal/auth";
 import { getRoadmapEditorData } from "@/lib/dal/roadmaps";
-import { validatePublicEnv } from "@/lib/env";
 import { getSafeAppUrl } from "@/lib/roadmap-utils";
 import { AppHeader } from "@/components/layout/AppHeader";
 import { SketchRoadmapWorkspace } from "@/components/canvas/SketchRoadmapWorkspace";
@@ -28,8 +27,7 @@ async function RoadmapContent({ params }: RoadmapPageProps) {
     notFound();
   }
 
-  const env = validatePublicEnv();
-  const appUrl = getSafeAppUrl(env?.NEXT_PUBLIC_APP_URL);
+  const appUrl = getSafeAppUrl();
   const todayIso = new Date().toISOString().slice(0, 10);
 
   return (

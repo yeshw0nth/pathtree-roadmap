@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
 import {
+  addNodeTaskWithSync,
+  applyManualNodeStatusWithChecklist,
+  deleteNodeTaskWithSync,
+  syncNodeStatusFromChecklist,
+  toggleNodeDoneWithChecklist,
+  toggleNodeTaskWithSync,
+} from "@/lib/checklist-sync";
+import {
   CANVAS_COLOR_META,
   applyTidyWithSnapshot,
   autoTidyCanvasLayout,
@@ -315,5 +323,86 @@ describe("sanitizeCanvasData", () => {
     expect(cleaned.edges).toHaveLength(1);
     expect(cleaned.edges[0].data.label).toBe("next");
     expect(cleaned.meta.preTidyPositions).toEqual({ a: { x: 10, y: 20 } });
+  });
+});
+
+describe("bi-directional checklist <-> status sync", () => {
+  const makeTasks = (doneFlags: boolean[]) =>
+    doneFlags.map((isCompleted, i) => ({
+      id: `t${i + 1}`,
+      title: `Task ${i + 1}`,
+      isCompleted,
+    }));
+
+  it("derives status across 0/5 -> 1/5 -> 5/5 -> 4/5 -> 0/5 transitions", () => {
+    expect(syncNodeStatusFromChecklist(makeTasks([false, false, false]), "pending")).toBe("pending");
+    expect(syncNodeStatusFromChecklist(makeTasks([true, false, false]), "pending")).toBe("in_progress");
+    expect(syncNodeStatusFromChecklist(makeTasks([true, true, true]), "in_progress")).toBe("done");
+    expect(syncNodeStatusFromChecklist(makeTasks([true, true, false]), "done")).toBe("in_progress");
+    expect(syncNodeStatusFromChecklist(makeTasks([false, false]), "in_progress")).toBe("pending");
+    // Preserves manual skipped status when 0 tasks are checked
+    expect(syncNodeStatusFromChecklist(makeTasks([false, false]), "skipped")).toBe("skipped");
+    // Empty checklist keeps manual status unchanged
+    expect(syncNodeStatusFromChecklist([], "done")).toBe("done");
+  });
+
+  it("toggles single sub-task and updates node status", () => {
+    const start = { status: "pending" as const, tasks: makeTasks([false, false]) };
+    const afterFirst = toggleNodeTaskWithSync(start, "t1");
+    expect(afterFirst.status).toBe("in_progress");
+    expect(afterFirst.tasks?.[0].isCompleted).toBe(true);
+
+    const afterSecond = toggleNodeTaskWithSync(
+      { status: afterFirst.status!, tasks: afterFirst.tasks! },
+      "t2",
+    );
+    expect(afterSecond.status).toBe("done");
+
+    const afterUncheck = toggleNodeTaskWithSync(
+      { status: afterSecond.status!, tasks: afterSecond.tasks! },
+      "t1",
+    );
+    expect(afterUncheck.status).toBe("in_progress");
+  });
+
+  it("demotes done node when adding an unchecked task", () => {
+    const doneNode = { status: "done" as const, tasks: makeTasks([true, true]) };
+    const patch = addNodeTaskWithSync(doneNode, {
+      id: "t3",
+      title: "Extra step",
+      isCompleted: false,
+    });
+    expect(patch.status).toBe("in_progress");
+    expect(patch.tasks).toHaveLength(3);
+  });
+
+  it("promotes to done when deleting last unchecked task and preserves status when deleting all", () => {
+    const almostDone = { status: "in_progress" as const, tasks: makeTasks([true, true, false]) };
+    const promoted = deleteNodeTaskWithSync(almostDone, "t3");
+    expect(promoted.status).toBe("done");
+    expect(promoted.tasks).toHaveLength(2);
+
+    const singleDone = { status: "done" as const, tasks: makeTasks([true]) };
+    const emptied = deleteNodeTaskWithSync(singleDone, "t1");
+    expect(emptied.status).toBe("done");
+    expect(emptied.tasks).toHaveLength(0);
+  });
+
+  it("syncs manual status circle toggle done <-> pending with all sub-tasks", () => {
+    const pending = { status: "pending" as const, tasks: makeTasks([true, false]) };
+    const markedDone = toggleNodeDoneWithChecklist(pending);
+    expect(markedDone.status).toBe("done");
+    expect(markedDone.tasks?.every((t) => t.isCompleted)).toBe(true);
+
+    const markedPending = toggleNodeDoneWithChecklist({
+      status: "done",
+      tasks: markedDone.tasks!,
+    });
+    expect(markedPending.status).toBe("pending");
+    expect(markedPending.tasks?.every((t) => !t.isCompleted)).toBe(true);
+
+    const manualWip = applyManualNodeStatusWithChecklist(pending, "in_progress");
+    expect(manualWip.status).toBe("in_progress");
+    expect(manualWip.tasks).toBeUndefined();
   });
 });

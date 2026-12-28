@@ -6,7 +6,15 @@ import {
   createSketchCardNode, createStickerNode, createStickyNode, promoteStickyToNode,
   pushHistory, redoHistory, restoreUntidyPositions, spawnNodeInDirection, undoHistory,
 } from "@/lib/canvas-utils";
+import {
+  addNodeTaskWithSync,
+  applyManualNodeStatusWithChecklist,
+  deleteNodeTaskWithSync,
+  toggleNodeDoneWithChecklist,
+  toggleNodeTaskWithSync,
+} from "@/lib/checklist-sync";
 import { duplicateCanvasNode, reverseCanvasEdge } from "@/lib/canvas-actions-helper";
+import type { NodeStatus } from "@/lib/roadmap-utils";
 import type { CanvasData, CanvasHandleId, CanvasNode, CanvasNodeData } from "@/lib/schemas/canvas";
 
 interface UseCanvasHistoryOptions {
@@ -91,7 +99,28 @@ export function useCanvasHistory({
 
   const toggleNodeDone = useCallback((nodeId: string) => {
     const target = canvas.nodes.find((n) => n.id === nodeId);
-    if (target) updateNode(nodeId, { status: target.data.status === "done" ? "pending" : "done" });
+    if (target) updateNode(nodeId, toggleNodeDoneWithChecklist(target.data));
+  }, [canvas.nodes, updateNode]);
+
+  const setNodeStatus = useCallback((nodeId: string, nextStatus: NodeStatus) => {
+    const target = canvas.nodes.find((n) => n.id === nodeId);
+    if (target) updateNode(nodeId, applyManualNodeStatusWithChecklist(target.data, nextStatus));
+  }, [canvas.nodes, updateNode]);
+
+  const toggleTask = useCallback((nodeId: string, taskId: string) => {
+    const target = canvas.nodes.find((n) => n.id === nodeId);
+    if (target) updateNode(nodeId, toggleNodeTaskWithSync(target.data, taskId));
+  }, [canvas.nodes, updateNode]);
+
+  const addTask = useCallback((nodeId: string, title: string) => {
+    const target = canvas.nodes.find((n) => n.id === nodeId);
+    if (!target) return;
+    updateNode(nodeId, addNodeTaskWithSync(target.data, { id: createCanvasId("t"), title, isCompleted: false }));
+  }, [canvas.nodes, updateNode]);
+
+  const deleteTask = useCallback((nodeId: string, taskId: string) => {
+    const target = canvas.nodes.find((n) => n.id === nodeId);
+    if (target) updateNode(nodeId, deleteNodeTaskWithSync(target.data, taskId));
   }, [canvas.nodes, updateNode]);
 
   const deleteNode = useCallback((nodeId: string) => {
@@ -167,7 +196,7 @@ export function useCanvasHistory({
   return {
     canvas, hasPreTidySnapshot, canUndo: canUndo(history), canRedo: canRedo(history),
     commitCanvas, setTransientNodes, replaceFromRemote, addNode, addNodeAt, addStickyAt, addSketchAt, addStickerAt,
-    sproutNode, updateNode, duplicateNode, promoteSticky, toggleNodeDone, deleteNode,
+    sproutNode, updateNode, duplicateNode, promoteSticky, toggleNodeDone, setNodeStatus, toggleTask, addTask, deleteTask, deleteNode,
     tidyOrUntidy, toggleEdgeStyle, updateEdgeLabel, reverseEdge, deleteEdge, undo, redo,
   };
 }
