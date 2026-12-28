@@ -10,9 +10,11 @@ import { Plus } from "lucide-react";
 import { createCanvasId, getNodeKind, getOppositeHandle } from "@/lib/canvas-utils";
 import { getFocusedBranchIds } from "@/lib/canvas-actions-helper";
 import { useCanvasLongPress } from "@/hooks/useCanvasLongPress";
+import type { RemoteCursor } from "@/hooks/useRoadmapRealtime";
 import type { CanvasData, CanvasEdge, CanvasHandleId, CanvasNode, CanvasNodeData } from "@/lib/schemas/canvas";
 import { Button } from "@/components/ui/button";
 import { Mascot } from "@/components/ui/mascot";
+import { RemoteCursorsOverlay } from "@/components/canvas/RemoteCursorsOverlay";
 import { SketchEdge, type SketchFlowEdge } from "@/components/canvas/SketchEdge";
 import { SketchNode, type SketchFlowNode } from "@/components/canvas/SketchNode";
 import type { PaperMenuTarget } from "@/components/canvas/context-menu-items";
@@ -34,6 +36,7 @@ interface SketchCanvasFlowProps {
   onPromoteSticky: (nodeId: string) => void; onUpdateEdgeLabel: (edgeId: string, nextLabel: string) => void;
   onDoubleClickPane: (flowPos: { x: number; y: number }) => void;
   onOpenMenu: (target: PaperMenuTarget) => void; onAddFirstNode: () => void;
+  cursors?: RemoteCursor[]; onCursorMove?: (x: number, y: number) => void;
 }
 
 const normalizeHandle = (raw: string | null | undefined): CanvasHandleId | null => {
@@ -174,6 +177,11 @@ export function SketchCanvasFlow(p: SketchCanvasFlowProps) {
         if (!p.canEdit || !(e.target as HTMLElement).classList.contains("react-flow__pane")) return;
         p.onDoubleClickPane(screenToFlowPosition({ x: e.clientX, y: e.clientY }));
       }}
+      onPointerMove={(e) => {
+        if (!p.onCursorMove || e.pointerType !== "mouse") return;
+        const pos = screenToFlowPosition({ x: e.clientX, y: e.clientY });
+        p.onCursorMove(pos.x, pos.y);
+      }}
       {...longPressHandlers}
     >
       <ReactFlow
@@ -197,6 +205,7 @@ export function SketchCanvasFlow(p: SketchCanvasFlowProps) {
       >
         <Background variant={BackgroundVariant.Dots} color="var(--canvas-dot)" gap={24} size={1.6} />
         <Controls position="bottom-left" showInteractive={false} />
+        <RemoteCursorsOverlay cursors={p.cursors ?? []} />
       </ReactFlow>
 
       {p.canvas.nodes.length === 0 && (

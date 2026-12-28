@@ -28,6 +28,7 @@ import { CANVAS_NODE_COLORS, type CanvasData } from "@/lib/schemas/canvas";
 import { Button } from "@/components/ui/button";
 import { Mascot } from "@/components/ui/mascot";
 import { ExportPosterButton } from "@/components/canvas/ExportPosterButton";
+import { ImportExportStudioTrigger } from "@/components/exchange/ImportExportStudioTrigger";
 
 export type SaveStatus = "saved" | "saving" | "unsaved" | "error" | "conflict";
 
@@ -55,6 +56,7 @@ interface CanvasToolbarProps {
   onExitFocus: () => void;
   onFitView: () => void;
   onToggleView: (next: "canvas" | "list") => void;
+  onApplyCanvas?: (next: CanvasData) => void;
   onOpenShare?: () => void;
 }
 
@@ -62,7 +64,7 @@ export function CanvasToolbar({
   title, canvas, progress, viewMode, saveStatus, canEdit, canShare,
   canUndo, canRedo, hasPreTidySnapshot, isFocusMode, backHref, extraAction,
   onAddNode, onAddSticky, onAddSketch, onOpenStickerPicker,
-  onUndo, onRedo, onTidyOrUntidy, onExitFocus, onFitView, onToggleView, onOpenShare,
+  onUndo, onRedo, onTidyOrUntidy, onExitFocus, onFitView, onToggleView, onApplyCanvas, onOpenShare,
 }: CanvasToolbarProps) {
   const [legendOpen, setLegendOpen] = useState(false);
   const isComplete = progress.counted > 0 && progress.percent === 100;
@@ -150,6 +152,8 @@ export function CanvasToolbar({
         >
           <Palette className="size-4" />
         </Button>
+
+        <ImportExportStudioTrigger title={title} canvas={canvas} canEdit={canEdit} onApplyCanvas={onApplyCanvas} onFitView={onFitView} />
 
         <ExportPosterButton title={title} canvas={canvas} />
 

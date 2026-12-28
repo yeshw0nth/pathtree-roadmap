@@ -91,3 +91,14 @@ To pass React 19 / Next.js 16 strict ESLint rules with zero global rule suppress
 3. `src/lib/ink/react/hooks.ts` — updated `useMergedRef` to use `refsRef` + `setRefValue` helper.
 - **Note on upstream warnings:** `npm run lint` runs plain `eslint` (without `--max-warnings 0`). The 8 pre-existing upstream warnings in `src/lib/ink/*` and `src/hooks/use-mark-ink.tsx` exit `0` and do **not** fail GitHub Actions CI.
 - **Note on `tsconfig.json`:** `compilerOptions.target` was bumped from `ES2017` to `ES2020` to support the `/s` RegExp dotAll flag used inside vendored `src/lib/ink/paper/faces.ts`.
+
+## ADR-009: v4 Live Shared Map Sync (Supabase Broadcast + Presence + Authorized DAL Pull)
+- **Date:** 2026-12-28
+- **Status:** Accepted
+- **Context:** Collaborators need near-instant shared map updates, online presence chips, and optional live teammate cursors without requiring Postgres Logical Replication tables or leaking raw `canvas_data` over public Broadcast channels.
+- **Decision:**
+  1. Use Supabase Realtime **Broadcast + Presence** on channel `roadmap:${roadmapId}`. After `saveRoadmapCanvasAction` succeeds, clients emit only a tiny `{ updatedAt, editedBy, senderName }` ping (zero raw `canvas_data`).
+  2. Receiving clients fetch authorized state via `getRoadmapSyncSnapshotAction` (RLS-enforced) or `getPublicRoadmapSyncSnapshotAction` (explicitly checks `is_public = true AND deleted_at IS NULL`, no PII).
+  3. Apply updates through `mergeRemoteCanvas` (`src/lib/canvas-sync.ts`): wholesale apply when idle, non-destructive node-level merge when editing disjoint nodes, and a calm queued review pill (`Apply`) when the exact same active node collides.
+  4. Flow-space teammate cursors (`screenToFlowPosition`) are throttled to `~60ms` (skip `<3px`), expire after `5s`, require authentication, toggle ON/OFF in `PresenceBar`, and stay hidden on coarse-pointer mobile devices and `prefers-reduced-motion`.
+- **Consequences:** Zero database migrations needed, strict RLS privacy preserved, non-disruptive collaborative editing, and calm paper UI cues.

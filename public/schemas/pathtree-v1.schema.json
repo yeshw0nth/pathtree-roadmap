@@ -1,0 +1,176 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://pathtree.app/schemas/pathtree-v1.schema.json",
+  "title": "PathTree Exchange Format v1",
+  "description": "Compact, AI-friendly JSON schema for importing, exporting, reviewing, and backing up PathTree roadmaps.",
+  "type": "object",
+  "required": ["nodes"],
+  "additionalProperties": false,
+  "properties": {
+    "format": {
+      "type": "string",
+      "const": "pathtree/v1",
+      "default": "pathtree/v1"
+    },
+    "title": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 160
+    },
+    "description": {
+      "type": "string",
+      "maxLength": 2000
+    },
+    "timeframe": {
+      "type": "string",
+      "enum": ["daily", "monthly", "target", "general"]
+    },
+    "targetDate": {
+      "type": ["string", "null"],
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+    },
+    "meta": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "preTidyPositions": {
+          "type": ["object", "null"],
+          "additionalProperties": {
+            "$ref": "#/$defs/position"
+          }
+        }
+      }
+    },
+    "nodes": {
+      "type": "array",
+      "maxItems": 250,
+      "items": {
+        "$ref": "#/$defs/node"
+      }
+    },
+    "edges": {
+      "type": "array",
+      "maxItems": 400,
+      "items": {
+        "$ref": "#/$defs/edge"
+      }
+    }
+  },
+  "$defs": {
+    "position": {
+      "type": "object",
+      "required": ["x", "y"],
+      "additionalProperties": false,
+      "properties": {
+        "x": { "type": "number" },
+        "y": { "type": "number" }
+      }
+    },
+    "task": {
+      "oneOf": [
+        { "type": "string", "minLength": 1, "maxLength": 200 },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "id": { "type": "string", "minLength": 1, "maxLength": 100 },
+            "text": { "type": "string", "minLength": 1, "maxLength": 200 },
+            "title": { "type": "string", "minLength": 1, "maxLength": 200 },
+            "done": { "type": "boolean" },
+            "isCompleted": { "type": "boolean" }
+          }
+        }
+      ]
+    },
+    "link": {
+      "type": "object",
+      "required": ["url"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "title": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "url": { "type": "string", "minLength": 1, "maxLength": 2048 }
+      }
+    },
+    "sketch": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "viewWidth": { "type": "number", "minimum": 100, "maximum": 1000 },
+        "viewHeight": { "type": "number", "minimum": 80, "maximum": 800 },
+        "strokes": {
+          "type": "array",
+          "maxItems": 60,
+          "items": {
+            "type": "object",
+            "required": ["points"],
+            "additionalProperties": false,
+            "properties": {
+              "color": { "type": "string", "maxLength": 32 },
+              "width": { "type": "number", "minimum": 0.5, "maximum": 24 },
+              "points": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 200,
+                "items": {
+                  "type": "array",
+                  "prefixItems": [
+                    { "type": "number", "minimum": -1000, "maximum": 2000 },
+                    { "type": "number", "minimum": -1000, "maximum": 2000 }
+                  ],
+                  "minItems": 2,
+                  "maxItems": 2
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "node": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "kind": {
+          "type": "string",
+          "enum": ["milestone", "branch", "sticky", "stickyNote", "sticker", "sketch", "sketchCard"]
+        },
+        "title": { "type": "string", "maxLength": 140 },
+        "text": { "type": "string", "maxLength": 2000 },
+        "parent": { "type": ["string", "null"], "maxLength": 100 },
+        "near": { "type": ["string", "null"], "maxLength": 100 },
+        "side": { "type": "string", "enum": ["left", "right", "center"] },
+        "status": { "type": "string", "enum": ["pending", "in_progress", "done", "skipped"] },
+        "priority": { "type": "string", "enum": ["core", "alternative", "anytime"] },
+        "color": { "type": "string", "enum": ["cream", "butter", "mint", "sky", "lavender", "rose"] },
+        "dueDate": { "type": ["string", "null"], "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "notes": { "type": "string", "maxLength": 20000 },
+        "tasks": { "type": "array", "maxItems": 100, "items": { "$ref": "#/$defs/task" } },
+        "links": { "type": "array", "maxItems": 50, "items": { "$ref": "#/$defs/link" } },
+        "stamp": { "type": "string", "maxLength": 80 },
+        "sticker": { "type": "string", "maxLength": 80 },
+        "scale": { "type": "number", "minimum": 0.4, "maximum": 3 },
+        "rotationDeg": { "type": "number", "minimum": -45, "maximum": 45 },
+        "isPinnedStraight": { "type": "boolean" },
+        "position": { "$ref": "#/$defs/position" },
+        "sketch": { "$ref": "#/$defs/sketch" }
+      }
+    },
+    "edge": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "from": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "to": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "source": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "target": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "style": { "type": "string", "enum": ["solid", "dotted"] },
+        "label": { "type": "string", "maxLength": 60 },
+        "sourceHandle": { "type": ["string", "null"], "enum": ["top", "right", "bottom", "left", null] },
+        "targetHandle": { "type": ["string", "null"], "enum": ["top", "right", "bottom", "left", null] }
+      }
+    }
+  }
+}

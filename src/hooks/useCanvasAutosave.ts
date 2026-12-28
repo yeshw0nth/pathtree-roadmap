@@ -10,6 +10,7 @@ interface UseCanvasAutosaveOptions {
   initialUpdatedAt: string;
   canEdit: boolean;
   debounceMs?: number;
+  onSaved?: (updatedAt: string, snapshot: CanvasData) => void;
 }
 
 export function useCanvasAutosave({
@@ -17,13 +18,24 @@ export function useCanvasAutosave({
   initialUpdatedAt,
   canEdit,
   debounceMs = 700,
+  onSaved,
 }: UseCanvasAutosaveOptions) {
   const [saveStatus, setSaveStatus] = useState<SaveStatus>("saved");
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [isDirty, setIsDirty] = useState(false);
 
   const lastUpdatedAtRef = useRef<string | null>(initialUpdatedAt);
   const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const dirtyRef = useRef(false);
+  const onSavedRef = useRef(onSaved);
+
+  useEffect(() => {
+    onSavedRef.current = onSaved;
+  }, [onSaved]);
+
+  const markSynced = useCallback((updatedAt: string) => {
+    lastUpdatedAtRef.current = updatedAt;
+  }, []);
 
   const persistNow = useCallback(
     async (snapshot: CanvasData) => {
@@ -46,14 +58,16 @@ export function useCanvasAutosave({
       if (res.data.status === "conflict") {
         setSaveStatus("conflict");
         setErrorMsg(
-          "A teammate saved newer changes. Reload to view their version.",
+          "A teammate saved newer changes. Apply their update or reload.",
         );
         return;
       }
 
       lastUpdatedAtRef.current = res.data.updatedAt;
       dirtyRef.current = false;
+      setIsDirty(false);
       setSaveStatus("saved");
+      onSavedRef.current?.(res.data.updatedAt, snapshot);
     },
     [canEdit, roadmapId],
   );
@@ -62,6 +76,7 @@ export function useCanvasAutosave({
     (snapshot: CanvasData) => {
       if (!canEdit) return;
       dirtyRef.current = true;
+      setIsDirty(true);
       setSaveStatus("unsaved");
       if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
       saveTimerRef.current = setTimeout(() => {
@@ -82,5 +97,5 @@ export function useCanvasAutosave({
     };
   }, []);
 
-  return { saveStatus, errorMsg, scheduleSave };
+  return { saveStatus, errorMsg, isDirty, scheduleSave, markSynced };
 }
