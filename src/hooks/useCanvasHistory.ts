@@ -44,6 +44,10 @@ export function useCanvasHistory({
     setHistory((prev) => ({ ...prev, present: { ...prev.present, nodes: nextNodes } }));
   }, []);
 
+  const replaceFromRemote = useCallback((next: CanvasData) => {
+    setHistory((prev) => ({ ...prev, present: next }));
+  }, []);
+
   const appendNode = useCallback((node: CanvasNode) => {
     commitCanvas({ ...canvas, nodes: [...canvas.nodes, node] });
     onSelectNode(node.id);
@@ -162,7 +166,7 @@ export function useCanvasHistory({
 
   return {
     canvas, hasPreTidySnapshot, canUndo: canUndo(history), canRedo: canRedo(history),
-    commitCanvas, setTransientNodes, addNode, addNodeAt, addStickyAt, addSketchAt, addStickerAt,
+    commitCanvas, setTransientNodes, replaceFromRemote, addNode, addNodeAt, addStickyAt, addSketchAt, addStickerAt,
     sproutNode, updateNode, duplicateNode, promoteSticky, toggleNodeDone, deleteNode,
     tidyOrUntidy, toggleEdgeStyle, updateEdgeLabel, reverseEdge, deleteEdge, undo, redo,
   };

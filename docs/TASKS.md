@@ -3,17 +3,43 @@
 > Execute **ONE task at a time** in phase order. Before marking `[x]`, pass Gate 6 (`npm run verify` + 375px/1440px check for UI phases) and update the Session Handoff Log.
 
 ## Session Handoff Log (Read First in Fresh Chats)
-- **Current Feature:** PathTree v3 — Looseleaf Paper Studio (`feat/looseleaf-studio-v3`)
-- **Last Completed Task:** v3 Phase 4 complete (Stubby mascot poses across `/`, `/login`, `/dashboard`, blank canvas, 100% celebrate badge, `/join/[token]`, `error.tsx`, and `not-found.tsx`; Looseleaf paper/tape/stamp polish across all routes; self-contained SVG + PNG full-roadmap poster export with XML escaping & 4 unit tests; vendored Looseleaf patch log recorded in `docs/DECISIONS.md`; all 32 custom files <250 lines, 0 hardcoded colors in `.tsx`, `npm run verify` PASSED: 0 errors, 58/58 tests, 10/10 routes built)
+- **Current Feature:** PathTree v4 — Universal AI Import/Export (`pathtree/v1`) + Live Shared Map Sync (`feat/sync-and-ai-exchange`)
+- **Last Completed Task:** v4 Phases 1–3 complete (`pathtree/v1` AI exchange standard + pure engine + Radix-free AI Studio & Exchange modal + Supabase Realtime Broadcast/Presence live sync + flow-space teammate cursors + `canvas-sync.test.ts`; pushed to `feat/sync-and-ai-exchange`)
 - **Active Migrations Applied:**
   - `20261221102613_init_pathtree_schema.sql`
   - `20261222063930_fix_rls_insert_returning.sql`
   - `20261222072545_add_canvas_data_jsonb.sql`
-- **Known Risks / Next Up:** Ready to commit/push `feat/looseleaf-studio-v3`, open PR, confirm green CI, and run the 2-minute live Vercel preview check (Light/Dark Stubby contrast, 375px tap targets, read-only viewer/public gating, and `"Internship"` roadmap regression). Note: 8 benign upstream ESLint warnings remain inside vendored `src/lib/ink/*` and `src/hooks/use-mark-ink.tsx` (`npm run lint` runs plain `eslint` without `--max-warnings 0`, so CI passes cleanly).
+- **Known Risks / Next Up:** Ready to open Pull Request (`feat/sync-and-ai-exchange` → `main`), watch CI turn green, and run the 2-minute multi-window live sync + cursor + AI import test checklist on Vercel preview. Note: 8 benign upstream ESLint warnings remain inside vendored `src/lib/ink/*` and `src/hooks/use-mark-ink.tsx` (0 errors, 0 new warnings).
 
 ---
 
-## v3: Looseleaf Paper Studio (`feat/looseleaf-studio-v3`)
+## v4: Universal AI Import/Export (`pathtree/v1`) + Live Shared Map Sync (`feat/sync-and-ai-exchange`)
+
+### Phase 1: Exchange Standard & Pure Engine
+- [x] Publish `docs/PATHTREE_EXCHANGE_STANDARD.md` and `public/schemas/pathtree-v1.schema.json` (JSON Schema draft 2020-12)
+- [x] Build `src/lib/exchange/pathtree-schema.ts` (Zod v4, aliases, node/edge caps, `normalizeAndValidateUrl` guard)
+- [x] Build `src/lib/exchange/extract-ai-input.ts` (chat prose / fenced JSON extractor + nested Markdown outline fallback)
+- [x] Build `src/lib/exchange/compile-pathtree.ts` (spine/branch auto-layout, sticky placement, verified sticker/stamp resolution, handle inference)
+- [x] Build `src/lib/exchange/export-pathtree.ts` (`slim`, `full`, and `markdown` exporters)
+- [x] Build `src/lib/exchange/merge-pathtree.ts` (Smart Merge preserving local coordinates, sketches, and completed progress)
+- [x] Build `src/lib/exchange/ai-prompts.ts` (Generate, Review & Upgrade, Convert Notes prompt builders)
+- [x] Add `src/lib/exchange/pathtree-exchange.test.ts` and pass `npm run verify`
+
+### Phase 2: Radix-Free Import/Export & AI Studio Modal
+- [x] Build modular Import/Export & AI Studio modal (`@base-ui/react` `Dialog`/`Tabs`) with upload/drop, paste box, live dry-run preview + warnings
+- [x] Support 3 import modes (Create New, Smart Merge, Replace with Undo), 3 export modes (`slim`, `full`, `markdown`), and Copy AI prompt buttons
+- [x] Wire cleanly into `CanvasToolbar` and Dashboard without bloating `SketchRoadmapWorkspace.tsx` (`<250` lines)
+- [x] Pass `npm run verify` for v4 Phase 2
+
+### Phase 3: Live Shared Map Sync (Supabase Realtime)
+- [x] Broadcast ping + authorized DAL pull hook with Presence online collaborator pills (`src/lib/actions/sync.ts`, `src/hooks/useRoadmapRealtime.ts`, `src/components/canvas/PresenceBar.tsx`)
+- [x] Non-disruptive node-level merge when idle vs. queued review pill when editing + `visibilitychange` refocus check (`src/lib/canvas-sync.ts` + `canvas-sync.test.ts`)
+- [x] Toggleable flow-space live teammate cursors (`src/components/canvas/RemoteCursorsOverlay.tsx`) + read-only live updates on `/r/[shareSlug]`
+- [x] Pass `npm run verify` + placeholder-env CI build check + push `feat/sync-and-ai-exchange` for PR review
+
+---
+
+## v3: Looseleaf Paper Studio (`feat/looseleaf-studio-v3` — Merged PR #4)
 
 ### Phase 1: Research, Safe Registry Setup & Blueprint
 - [x] Sync `main` (`origin/main` @ `31f6785`, includes PRs #1–#3) and branch `feat/looseleaf-studio-v3`

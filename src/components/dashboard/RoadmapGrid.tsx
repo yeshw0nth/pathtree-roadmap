@@ -12,6 +12,7 @@ import { DashboardFilters } from "@/components/dashboard/DashboardFilters";
 import { RoadmapCard } from "@/components/dashboard/RoadmapCard";
 import { StarterTemplateCards } from "@/components/dashboard/StarterTemplateCards";
 import { TemplatePickerModal } from "@/components/dashboard/TemplatePickerModal";
+import { ImportExportStudioTrigger } from "@/components/exchange/ImportExportStudioTrigger";
 
 interface RoadmapGridProps {
   myRoadmaps: DashboardRoadmapItem[];
@@ -45,14 +46,17 @@ export function RoadmapGrid({
           </p>
         </div>
 
-        <Button
-          type="button"
-          onClick={() => setModalOpen(true)}
-          className="min-h-11 self-start sm:min-h-9 sm:self-auto"
-        >
-          <Plus className="size-4" />
-          New Roadmap
-        </Button>
+        <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+          <ImportExportStudioTrigger variant="dashboard" />
+          <Button
+            type="button"
+            onClick={() => setModalOpen(true)}
+            className="min-h-11 sm:min-h-9"
+          >
+            <Plus className="size-4" />
+            New Roadmap
+          </Button>
+        </div>
       </div>
 
       <DashboardFilters activeType={activeType} activeQuery={activeQuery} />

@@ -25,6 +25,7 @@ import {
   zodFieldErrors,
 } from "@/lib/schemas/roadmap";
 import {
+  createRoadmapFromImportSchema,
   saveRoadmapCanvasSchema,
   type CanvasData,
 } from "@/lib/schemas/canvas";
@@ -40,6 +41,7 @@ export type AcceptInviteInput = z.input<typeof acceptInviteSchema>;
 export type RemoveMemberInput = z.input<typeof removeMemberSchema>;
 export type CloneRoadmapInput = z.input<typeof cloneRoadmapSchema>;
 export type SaveRoadmapCanvasInput = z.input<typeof saveRoadmapCanvasSchema>;
+export type CreateRoadmapFromImportInput = z.input<typeof createRoadmapFromImportSchema>;
 export type SaveRoadmapCanvasResult =
   | { status: "ok"; updatedAt: string; lastEditedBy: string }
   | { status: "conflict"; updatedAt: string; lastEditedBy: string };
@@ -608,4 +610,55 @@ export async function saveRoadmapCanvasAction(
     updatedAt: record.updated_at ?? new Date().toISOString(),
     lastEditedBy: record.last_edited_by ?? user.id,
   });
+}
+
+/**
+ * Creates a brand-new roadmap seeded directly from a validated `pathtree/v1`
+ * import payload in a single Postgres INSERT.
+ */
+export async function createRoadmapFromImportAction(
+  input: CreateRoadmapFromImportInput,
+): Promise<ActionResult<{ id: string }>> {
+  const user = await getCurrentUser();
+  if (!user) {
+    return err("Please sign in to import a roadmap into your workspace.");
+  }
+
+  const parsed = createRoadmapFromImportSchema.safeParse(input);
+  if (!parsed.success) {
+    const first = parsed.error.issues[0]?.message;
+    return err(
+      first || "Could not validate the imported roadmap. Please check the file.",
+      zodFieldErrors(parsed.error),
+    );
+  }
+
+  const supabase = await createClient();
+  const { data: roadmap, error } = await supabase
+    .from("roadmaps")
+    .insert({
+      owner_id: user.id,
+      title: parsed.data.title,
+      description: parsed.data.description,
+      timeframe_type: parsed.data.timeframeType,
+      target_date: parsed.data.targetDate,
+      share_slug: generateShortSlug(10),
+      canvas_data: parsed.data.canvasData as unknown as NonNullable<Json>,
+      last_edited_by: user.id,
+    })
+    .select("id")
+    .single();
+
+  if (error || !roadmap) {
+    logRoadmapError("roadmap_import_create_failed", user.id, error ?? {});
+    return err(
+      getDatabaseErrorMessage(
+        error,
+        "Could not create a roadmap from this import. Try a smaller backup.",
+      ),
+    );
+  }
+
+  revalidatePath("/dashboard");
+  return ok({ id: roadmap.id });
 }

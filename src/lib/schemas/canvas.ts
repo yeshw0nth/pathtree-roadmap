@@ -212,6 +212,35 @@ export const saveRoadmapCanvasSchema = z.object({
     .transform((v) => v ?? null),
 });
 
+export const MAX_IMPORT_SERIALIZED_BYTES = 1_500_000;
+
+export const createRoadmapFromImportSchema = z.object({
+  title: z
+    .string()
+    .trim()
+    .min(1, { error: "Roadmap title is required." })
+    .max(120, { error: "Title must be 120 characters or fewer." }),
+  description: z
+    .string()
+    .trim()
+    .max(500, { error: "Description must be 500 characters or fewer." })
+    .optional()
+    .default(""),
+  timeframeType: z
+    .enum(["daily", "monthly", "target", "general"])
+    .optional()
+    .default("target"),
+  targetDate: canvasIsoDateSchema.optional().default(null),
+  canvasData: canvasDataSchema.superRefine((val, ctx) => {
+    if (JSON.stringify(val).length > MAX_IMPORT_SERIALIZED_BYTES) {
+      ctx.addIssue({
+        code: "custom",
+        message: "This roadmap backup is too large to import (max 1.5 MB).",
+      });
+    }
+  }),
+});
+
 export const EMPTY_CANVAS_DATA: CanvasData = {
   nodes: [],
   edges: [],

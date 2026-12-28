@@ -35,7 +35,13 @@ async function RoadmapContent({ params }: RoadmapPageProps) {
   return (
     <>
       <AppHeader userEmail={user.email} />
-      <SketchRoadmapWorkspace data={data} todayIso={todayIso} appUrl={appUrl} />
+      <SketchRoadmapWorkspace
+        data={data}
+        todayIso={todayIso}
+        appUrl={appUrl}
+        currentUserId={user.id}
+        currentUserEmail={user.email}
+      />
     </>
   );
 }
