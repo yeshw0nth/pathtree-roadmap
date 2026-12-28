@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect } from "react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Mascot } from "@/components/ui/mascot";
@@ -13,11 +14,19 @@ import {
 } from "@/components/ui/card";
 
 export default function RoadmapError({
+  error,
   reset,
 }: {
   error: Error & { digest?: string };
   reset: () => void;
 }) {
+  useEffect(() => {
+    console.error("[roadmap:error]", {
+      message: error.message,
+      digest: error.digest,
+    });
+  }, [error]);
+
   return (
     <main className="mx-auto flex min-h-[70vh] w-full max-w-lg items-center justify-center px-4 py-12">
       <Card className="relative w-full border border-sketch-ink/30 pt-6 text-center sketch-wobble sketch-shadow">
@@ -30,6 +39,11 @@ export default function RoadmapError({
           <CardDescription>
             We hit an unexpected issue loading this tree. Please try again.
           </CardDescription>
+          {error.digest && (
+            <p className="mt-1 font-mono text-[11px] text-muted-foreground tabular-nums">
+              Ref: {error.digest}
+            </p>
+          )}
         </CardHeader>
         <CardContent className="flex flex-col justify-center gap-2 sm:flex-row">
           <Button type="button" onClick={reset} className="min-h-11 sm:min-h-9">

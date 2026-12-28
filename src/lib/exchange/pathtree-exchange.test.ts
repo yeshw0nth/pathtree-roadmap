@@ -381,4 +381,88 @@ Let me know if you want extra practice tasks!`;
     expect(review).toContain("Smart-Merge");
     expect(review).toContain('"title": "Rust Path"');
   });
+
+  it("imports full beehive-pathtree.json shape with 12 nodes, 50 tasks, verbatim stickies, rose/cream colors, and evidence cross-edge", () => {
+    const makeTasks = (prefix: string, count: number) =>
+      Array.from({ length: count }, (_, i) => `${prefix} task ${i + 1}`);
+
+    const beehivePayload = {
+      format: "pathtree/v1",
+      title: "Beehive Launch Validation",
+      timeframe: "target",
+      nodes: [
+        { id: "setup", kind: "milestone", title: "Setup", color: "cream", tasks: makeTasks("Setup", 6) },
+        { id: "prepare", kind: "milestone", title: "Prepare", color: "cream", tasks: makeTasks("Prepare", 6) },
+        { id: "interviews", kind: "milestone", title: "Interviews", color: "sky", tasks: makeTasks("Interview", 6) },
+        { id: "market", kind: "milestone", title: "Market", color: "mint", tasks: makeTasks("Market", 6) },
+        { id: "legal", kind: "milestone", title: "Legal", color: "rose", tasks: makeTasks("Legal", 5) },
+        { id: "decide", kind: "milestone", title: "Decide", color: "lavender", checklist: makeTasks("Decide", 6) },
+        { id: "b1", kind: "branch", parent: "setup", side: "left", title: "Tooling", color: "butter", tasks: makeTasks("Tool", 5) },
+        { id: "b2", kind: "branch", parent: "interviews", side: "right", title: "Survey Alt", color: "rose", checklist: makeTasks("Survey", 5) },
+        { id: "b3", kind: "branch", parent: "legal", side: "right", title: "IP Check", color: "cream", tasks: makeTasks("IP", 5) },
+        { id: "st1", kind: "sticky", near: "setup", color: "butter", text: "Keep scope tiny during week 1." },
+        { id: "st2", kind: "sticky", near: "interviews", color: "rose", body: "Ask about past behavior, not hypotheticals." },
+        { id: "st3", kind: "sticky", near: "decide", color: "mint", content: "Require 5 paying letters of intent before scaling." },
+      ],
+      edges: [{ from: "interviews", to: "decide", style: "dotted", label: "evidence" }],
+    };
+
+    const extracted = extractPathtreeInput(JSON.stringify(beehivePayload));
+    expect(extracted.ok).toBe(true);
+    if (!extracted.ok) return;
+
+    const { canvas, warnings } = compilePathtreeToCanvas(extracted.doc);
+    expect(warnings).toEqual([]);
+    expect(canvas.nodes).toHaveLength(12);
+
+    const progress = calculateCanvasProgress(canvas.nodes);
+    expect(progress.counted).toBe(9);
+
+    const totalTasks = canvas.nodes.reduce((sum, n) => sum + n.data.tasks.length, 0);
+    expect(totalTasks).toBe(50);
+
+    expect(canvas.nodes.find((n) => n.id === "legal")?.data.color).toBe("rose");
+    expect(canvas.nodes.find((n) => n.id === "setup")?.data.color).toBe("cream");
+    expect(canvas.nodes.find((n) => n.id === "st1")?.data.title).toBe("Keep scope tiny during week 1.");
+    expect(canvas.nodes.find((n) => n.id === "st2")?.data.title).toBe("Ask about past behavior, not hypotheticals.");
+    expect(canvas.nodes.find((n) => n.id === "st3")?.data.title).toBe("Require 5 paying letters of intent before scaling.");
+
+    // Verify spine chain + parent branches + dotted evidence cross-edge with valid handles
+    const nodeIds = new Set(canvas.nodes.map((n) => n.id));
+    for (const edge of canvas.edges) {
+      expect(nodeIds.has(edge.source)).toBe(true);
+      expect(nodeIds.has(edge.target)).toBe(true);
+      expect(CANVAS_HANDLE_IDS).toContain(edge.sourceHandle);
+      expect(CANVAS_HANDLE_IDS).toContain(edge.targetHandle);
+    }
+
+    const pairs = new Set(canvas.edges.map((e) => `${e.source}->${e.target}`));
+    expect(pairs.has("setup->prepare")).toBe(true);
+    expect(pairs.has("prepare->interviews")).toBe(true);
+    expect(pairs.has("interviews->market")).toBe(true);
+    expect(pairs.has("market->legal")).toBe(true);
+    expect(pairs.has("legal->decide")).toBe(true);
+    expect(pairs.has("setup->b1")).toBe(true);
+    expect(pairs.has("interviews->b2")).toBe(true);
+    expect(pairs.has("legal->b3")).toBe(true);
+
+    const evidenceEdge = canvas.edges.find((e) => e.source === "interviews" && e.target === "decide");
+    expect(evidenceEdge?.data?.style).toBe("dotted");
+    expect(evidenceEdge?.data?.label).toBe("evidence");
+  });
+
+  it("also accepts format 'pathtree' with version '1.0'", () => {
+    const res = extractPathtreeInput(
+      JSON.stringify({
+        format: "pathtree",
+        version: "1.0",
+        title: "Split Format Test",
+        nodes: [{ id: "m1", kind: "milestone", title: "Start", checklist: ["First step"] }],
+      }),
+    );
+    expect(res.ok).toBe(true);
+    if (!res.ok) return;
+    expect(res.doc.format).toBe("pathtree/v1");
+    expect(res.doc.nodes[0].tasks).toHaveLength(1);
+  });
 });

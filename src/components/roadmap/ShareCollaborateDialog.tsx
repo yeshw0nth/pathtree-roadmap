@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState, useSyncExternalStore, useTransition } from "react";
 import { Check, Copy, Globe, Loader2, Lock, UserPlus } from "lucide-react";
 import {
   createInviteLinkAction,
@@ -46,7 +46,13 @@ export function ShareCollaborateDialog({
   const [latestInvite, setLatestInvite] = useState<{ token: string; role: MemberRole } | null>(null);
   const [isPending, startTransition] = useTransition();
 
-  const publicUrl = `${appUrl}/r/${roadmap.share_slug}`;
+  const browserOrigin = useSyncExternalStore(
+    () => () => {},
+    () => window.location.origin.replace(/\/+$/, ""),
+    () => "",
+  );
+  const resolvedBaseUrl = (browserOrigin || appUrl).replace(/\/+$/, "");
+  const publicUrl = `${resolvedBaseUrl}/r/${roadmap.share_slug}`;
 
   async function copyText(text: string, key: string) {
     try {
@@ -98,7 +104,7 @@ export function ShareCollaborateDialog({
     });
   }
 
-  const inviteUrl = latestInvite ? `${appUrl}/join/${latestInvite.token}` : null;
+  const inviteUrl = latestInvite ? `${resolvedBaseUrl}/join/${latestInvite.token}` : null;
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>

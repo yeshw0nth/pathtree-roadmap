@@ -226,7 +226,10 @@ export const exchangeNodeSchema = z
     color: normalizedColorSchema.optional(),
     dueDate: optionalDateSchema.optional(),
     notes: z.string().max(20000).optional(),
-    tasks: z.array(exchangeTaskSchema).max(100).default([]),
+    body: z.string().max(20000).optional(),
+    content: z.string().max(20000).optional(),
+    tasks: z.array(exchangeTaskSchema).max(100).optional(),
+    checklist: z.array(exchangeTaskSchema).max(100).optional(),
     links: z.array(exchangeLinkSchema).max(50).default([]),
     stamp: z.string().trim().min(1).max(80).optional(),
     sticker: z.string().trim().min(1).max(80).optional(),
@@ -239,17 +242,20 @@ export const exchangeNodeSchema = z
   .transform((node) => {
     const kind: CanvasNodeKind = node.kind ?? (node.parent ? "branch" : "milestone");
     const rawTitle = node.title?.trim() || "";
-    const rawText = node.text?.trim() || "";
+    const rawBody = (node.text ?? node.body ?? node.content ?? "").trim();
+    const mergedTasks = [...(node.tasks ?? []), ...(node.checklist ?? [])].slice(0, 100);
     let title = rawTitle;
     let notes = node.notes ?? "";
 
-    if (!title && rawText) {
-      const lines = rawText.split(/\r?\n/);
+    if (!title && rawBody) {
+      const lines = rawBody.split(/\r?\n/);
       title = (lines[0] ?? "").trim().slice(0, 140);
       const rest = lines.slice(1).join("\n").trim();
       if (rest) {
         notes = notes ? `${rest}\n${notes}` : rest;
       }
+    } else if (title && rawBody && !notes.includes(rawBody)) {
+      notes = notes ? `${notes}\n\n${rawBody}` : rawBody;
     }
     if (!title) {
       title =
@@ -267,6 +273,7 @@ export const exchangeNodeSchema = z
       kind,
       title,
       notes,
+      tasks: mergedTasks,
       status: node.status ?? ("pending" as NodeStatus),
       priority: node.priority ?? (kind === "milestone" || kind === "branch" ? ("core" as NodePriority) : ("anytime" as NodePriority)),
       dueDate: node.dueDate ?? null,
@@ -304,7 +311,12 @@ export const exchangeEdgeSchema = z
   });
 
 export const pathtreeExchangeSchema = z.object({
-  format: z.literal(PATHTREE_EXCHANGE_FORMAT).optional().default(PATHTREE_EXCHANGE_FORMAT),
+  format: z
+    .enum([PATHTREE_EXCHANGE_FORMAT, "pathtree"])
+    .optional()
+    .default(PATHTREE_EXCHANGE_FORMAT)
+    .transform(() => PATHTREE_EXCHANGE_FORMAT),
+  version: z.union([z.string().max(20), z.number()]).optional(),
   title: z.string().trim().min(1).max(160).optional(),
   description: z.string().max(2000).optional(),
   timeframe: normalizedTimeframeSchema.optional(),

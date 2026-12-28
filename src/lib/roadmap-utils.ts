@@ -379,15 +379,52 @@ export function formatTargetDateCountdown(
   };
 }
 
+function normalizeOriginCandidate(raw: string | null | undefined, defaultScheme = "https://"): string | null {
+  if (!raw) return null;
+  const trimmed = raw.trim().replace(/\/+$/, "");
+  if (!trimmed) return null;
+  const candidate = /^https?:\/\//i.test(trimmed) ? trimmed : `${defaultScheme}${trimmed}`;
+  try {
+    const parsed = new URL(candidate);
+    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return null;
+    if (!parsed.hostname) return null;
+    return parsed.origin;
+  } catch {
+    return null;
+  }
+}
+
+function isLocalhostOrigin(origin: string): boolean {
+  try {
+    const host = new URL(origin).hostname.toLowerCase();
+    return host === "localhost" || host === "127.0.0.1" || host === "0.0.0.0" || host === "[::1]";
+  } catch {
+    return false;
+  }
+}
+
 /**
- * Normalizes `NEXT_PUBLIC_APP_URL` without a trailing slash.
+ * Resolves the canonical app origin without trailing slash.
+ * In production (`NODE_ENV === "production"`), NEVER returns `http://localhost:3000`:
+ * `NEXT_PUBLIC_APP_URL` (if non-localhost) -> `VERCEL_PROJECT_PRODUCTION_URL` -> `VERCEL_URL` -> `""`.
  */
-export function getSafeAppUrl(envUrl?: string | null): string {
-  const fallback = "http://localhost:3000";
-  if (!envUrl) return fallback;
-  const trimmed = envUrl.trim();
-  if (!trimmed) return fallback;
-  return trimmed.replace(/\/+$/, "");
+export function getSafeAppUrl(
+  envUrl?: string | null,
+  env: Record<string, string | undefined> = process.env,
+): string {
+  const isProd = env.NODE_ENV === "production";
+  const explicit = normalizeOriginCandidate(envUrl ?? env.NEXT_PUBLIC_APP_URL);
+  const vercelProd = normalizeOriginCandidate(env.VERCEL_PROJECT_PRODUCTION_URL);
+  const vercelUrl = normalizeOriginCandidate(env.VERCEL_URL);
+
+  if (isProd) {
+    if (explicit && !isLocalhostOrigin(explicit)) return explicit;
+    if (vercelProd && !isLocalhostOrigin(vercelProd)) return vercelProd;
+    if (vercelUrl && !isLocalhostOrigin(vercelUrl)) return vercelUrl;
+    return "";
+  }
+
+  return explicit ?? vercelProd ?? vercelUrl ?? "http://localhost:3000";
 }
 
 /**

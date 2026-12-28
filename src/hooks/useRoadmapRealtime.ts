@@ -131,48 +131,57 @@ export function useRoadmapRealtime(opts: UseRoadmapRealtimeOptions) {
 
   useEffect(() => {
     let mounted = true;
-    const supabase = createClient();
-    const channel = supabase.channel(`roadmap:${roadmapId}`, {
-      config: { presence: { key: currentUserId ?? `pub-${Math.random().toString(36).slice(2, 8)}` } },
-    });
-    channelRef.current = channel;
+    let supabase: ReturnType<typeof createClient> | null = null;
+    let channel: RealtimeChannel | null = null;
 
-    channel.on("broadcast", { event: "canvas_updated" }, (msg) => {
-      if (!mounted) return;
-      const p = (msg.payload ?? {}) as { updatedAt?: string; editedBy?: string; senderName?: string };
-      if (shouldIgnoreBroadcastPing({ editedBy: p.editedBy, currentUserId, updatedAt: p.updatedAt, lastKnownUpdatedAt: lastUpdatedAtRef.current })) return;
-      void fetchAndMerge(p.senderName || "Teammate");
-    });
-
-    if (!isPublicView) {
-      channel.on("broadcast", { event: "cursor" }, (msg) => {
-        if (!mounted || !cursorsEnabledRef.current) return;
-        const p = (msg.payload ?? {}) as { userId?: string; displayName?: string; colorSlot?: number; x?: number; y?: number };
-        if (!p.userId || p.userId === currentUserId || typeof p.x !== "number" || typeof p.y !== "number") return;
-        const now = Date.now();
-        setCursors((prev) => [
-          ...prev.filter((c) => c.userId !== p.userId),
-          { userId: p.userId!, displayName: p.displayName || "Teammate", colorSlot: p.colorSlot ?? getCursorColorSlot(p.userId!), x: p.x!, y: p.y!, updatedAt: now },
-        ]);
+    try {
+      supabase = createClient();
+      channel = supabase.channel(`roadmap:${roadmapId}`, {
+        config: { presence: { key: currentUserId ?? `pub-${Math.random().toString(36).slice(2, 8)}` } },
       });
+      channelRef.current = channel;
 
-      channel.on("presence", { event: "sync" }, () => {
+      channel.on("broadcast", { event: "canvas_updated" }, (msg) => {
         if (!mounted) return;
-        const list: PresenceMember[] = [];
-        const seen = new Set<string>();
-        for (const entries of Object.values(channel.presenceState<PresenceMember>())) {
-          const first = entries[0];
-          if (first?.userId && !seen.has(first.userId)) { seen.add(first.userId); list.push(first); }
-        }
-        setMembers(list);
+        const p = (msg.payload ?? {}) as { updatedAt?: string; editedBy?: string; senderName?: string };
+        if (shouldIgnoreBroadcastPing({ editedBy: p.editedBy, currentUserId, updatedAt: p.updatedAt, lastKnownUpdatedAt: lastUpdatedAtRef.current })) return;
+        void fetchAndMerge(p.senderName || "Teammate");
       });
-    }
 
-    channel.subscribe((status) => {
-      if (status === "SUBSCRIBED" && isAuthenticated && currentUserId) {
-        void channel.track({ userId: currentUserId, displayName: selfName, colorSlot: getCursorColorSlot(currentUserId), isEditing: Boolean(activeNodeRef.current) });
+      if (!isPublicView) {
+        channel.on("broadcast", { event: "cursor" }, (msg) => {
+          if (!mounted || !cursorsEnabledRef.current) return;
+          const p = (msg.payload ?? {}) as { userId?: string; displayName?: string; colorSlot?: number; x?: number; y?: number };
+          if (!p.userId || p.userId === currentUserId || typeof p.x !== "number" || typeof p.y !== "number") return;
+          const now = Date.now();
+          setCursors((prev) => [
+            ...prev.filter((c) => c.userId !== p.userId),
+            { userId: p.userId!, displayName: p.displayName || "Teammate", colorSlot: p.colorSlot ?? getCursorColorSlot(p.userId!), x: p.x!, y: p.y!, updatedAt: now },
+          ]);
+        });
+
+        channel.on("presence", { event: "sync" }, () => {
+          if (!mounted || !channel) return;
+          const list: PresenceMember[] = [];
+          const seen = new Set<string>();
+          for (const entries of Object.values(channel.presenceState<PresenceMember>())) {
+            const first = entries[0];
+            if (first?.userId && !seen.has(first.userId)) { seen.add(first.userId); list.push(first); }
+          }
+          setMembers(list);
+        });
       }
-    });
+
+      channel.subscribe((status) => {
+        if (status === "SUBSCRIBED" && isAuthenticated && currentUserId && channel) {
+          void channel.track({ userId: currentUserId, displayName: selfName, colorSlot: getCursorColorSlot(currentUserId), isEditing: Boolean(activeNodeRef.current) });
+        }
+      });
+    } catch (err) {
+      // Never crash the roadmap editor if Realtime env/socket is unavailable.
+      console.warn("[realtime] unavailable, continuing in local autosave mode:", err instanceof Error ? err.message : "unknown");
+      channelRef.current = null;
+    }
 
     const onVisibility = () => { if (document.visibilityState === "visible") void fetchAndMerge("Teammate"); };
     document.addEventListener("visibilitychange", onVisibility);
@@ -185,7 +194,13 @@ export function useRoadmapRealtime(opts: UseRoadmapRealtimeOptions) {
       mounted = false;
       document.removeEventListener("visibilitychange", onVisibility);
       window.clearInterval(pruneTimer);
-      void supabase.removeChannel(channel);
+      try {
+        if (supabase && channel) {
+          void supabase.removeChannel(channel);
+        }
+      } catch {
+        // Ignore cleanup errors on already-closed sockets.
+      }
       channelRef.current = null;
     };
   }, [roadmapId, isPublicView, isAuthenticated, currentUserId, selfName, fetchAndMerge]);
